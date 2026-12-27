@@ -8,6 +8,9 @@ const UserSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     sessionVersion: { type: Number, required: true, default: 0 },
     theme: { type: String, enum: ["system", "light", "dark"], required: true, default: "system" },
+    focusMinutes: { type: Number, required: true, default: 25 },
+    shortBreakMinutes: { type: Number, required: true, default: 5 },
+    longBreakMinutes: { type: Number, required: true, default: 15 },
   },
   { timestamps: true }
 );
@@ -19,6 +22,9 @@ export const publicUser = (user: UserDocument) => ({
   name: user.name,
   email: user.email,
   theme: user.theme,
+  focusMinutes: user.focusMinutes,
+  shortBreakMinutes: user.shortBreakMinutes,
+  longBreakMinutes: user.longBreakMinutes,
 });
 
 export default mongoose.model("User", UserSchema);

@@ -1,0 +1,260 @@
+import { useEffect, useMemo, useState } from "react";
+import { toApiError } from "../api/client";
+import TimeGrid from "../components/TimeGrid";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import Icon from "../components/ui/Icon";
+import Segments from "../components/ui/Segments";
+import { addDays, addMonths, clock, dayMonth, duration, fromDay, fullDayMonth, longDate, monthGrid, monthYear, weekOf } from "../lib/dates";
+import { byDue, dueLabel, dueText, isDone } from "../lib/tasks";
+import { colorStyle } from "../lib/colors";
+import { useTaskActions } from "../lib/useTaskActions";
+import { useToday } from "../store/clockStore";
+import { useNoticeStore } from "../store/noticeStore";
+import { usePlannerStore } from "../store/plannerStore";
+import { useUiStore } from "../store/uiStore";
+import type { Block } from "../types/planner";
+import type { Task } from "../types/task";
+
+type View = "day" | "week" | "month";
+type Dragged = { kind: "plan"; task: Task } | { kind: "due"; task: Task } | { kind: "block"; block: Block; grabbed: number };
+
+const views: { value: View; label: string }[] = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+];
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const PLAN_MINUTES = 60;
+
+export default function Calendar() {
+  const { tasks, blocks, subjects, loadBlocks, addBlock, updateBlock } = usePlannerStore();
+  const { openTask, openBlock } = useUiStore();
+  const showNotice = useNoticeStore((s) => s.show);
+  const { change } = useTaskActions();
+  const today = useToday();
+  const [view, setView] = useState<View>(() => (window.matchMedia("(min-width: 768px)").matches ? "week" : "day"));
+  const [day, setDay] = useState(today);
+  const [dragged, setDragged] = useState<Dragged | null>(null);
+
+  const days = useMemo(() => (view === "day" ? [day] : view === "week" ? weekOf(day) : monthGrid(day)), [view, day]);
+  const from = days[0];
+  const to = days[days.length - 1];
+
+  useEffect(() => {
+    loadBlocks(from, to).catch((error) => showNotice(toApiError(error).message));
+  }, [from, to, loadBlocks, showNotice]);
+
+  const move = (direction: 1 | -1) => setDay(view === "day" ? addDays(day, direction) : view === "week" ? addDays(day, 7 * direction) : addMonths(day, direction));
+
+  const heading =
+    view === "day" ? longDate(day) : view === "month" ? monthYear(day) : from.slice(0, 7) === to.slice(0, 7) ? `${fromDay(from).getDate()} to ${fullDayMonth(to)}` : `${dayMonth(from)} to ${dayMonth(to)}`;
+
+  const attempt = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (error) {
+      showNotice(toApiError(error).message);
+    }
+  };
+
+  const plan = (task: Task, onDay: string, start: number) =>
+    attempt(() => addBlock({ title: task.title, task: task._id, subject: task.subject, day: onDay, start, minutes: PLAN_MINUTES }));
+
+  const place = (block: Block, onDay: string, start: number) =>
+    attempt(() => updateBlock(block._id, { title: block.title, task: block.task, subject: block.subject, minutes: block.minutes, day: onDay, start }));
+
+  const dropOnTime = (onDay: string, minute: number) => {
+    const item = dragged;
+    setDragged(null);
+    if (!item) return;
+    const length = item.kind === "block" ? item.block.minutes : PLAN_MINUTES;
+    const at = item.kind === "block" ? minute - item.grabbed : minute;
+    const start = Math.max(0, Math.min(1440 - length, Math.round(at / 15) * 15));
+    if (item.kind === "block") void place(item.block, onDay, start);
+    else void plan(item.task, onDay, start);
+  };
+
+  const dropOnDate = (onDay: string) => {
+    const item = dragged;
+    setDragged(null);
+    if (item?.kind === "block") void place(item.block, onDay, item.block.start);
+    if (item?.kind === "due") void change(item.task, { dueDate: onDay });
+    if (item?.kind === "plan") void plan(item.task, onDay, 9 * 60);
+  };
+
+  const planned = new Set(blocks.filter((b) => b.day >= today).map((b) => b.task));
+  const unplanned = tasks.filter((t) => !isDone(t) && !planned.has(t._id)).sort(byDue);
+  const dueInView = view === "month" ? [] : tasks.filter((t) => !isDone(t) && t.dueDate && t.dueDate >= from && t.dueDate <= to).sort(byDue);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-bold leading-tight">{heading}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center">
+            <button type="button" aria-label={`Previous ${view}`} onClick={() => move(-1)} className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-soft">
+              <Icon name="back" />
+            </button>
+            <Button variant="quiet" className="!px-3" onClick={() => setDay(today)}>
+              Today
+            </Button>
+            <button type="button" aria-label={`Next ${view}`} onClick={() => move(1)} className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-soft">
+              <Icon name="forward" />
+            </button>
+          </div>
+          <Segments label="View" options={views} value={view} onChange={setView} />
+          <Button variant="secondary" onClick={() => openBlock({ defaults: { day } })}>
+            Add to calendar
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-col items-start gap-5 xl:flex-row">
+        <section aria-label="Calendar" className="w-full min-w-0 flex-1 overflow-x-auto rounded-[14px] bg-card p-3 sm:p-4">
+          {dueInView.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-muted">Due</span>
+              {dueInView.map((task) => (
+                <button
+                  key={task._id}
+                  type="button"
+                  onClick={() => openTask({ task })}
+                  className="min-h-8 max-w-full truncate rounded-md px-2.5 text-[13px] font-semibold"
+                  style={colorStyle(subjects.find((s) => s._id === task.subject))}
+                >
+                  {task.title}, {dueLabel(task, today)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {view !== "month" ? (
+            <TimeGrid days={days} onDragBlock={(block, grabbed) => setDragged({ kind: "block", block, grabbed })} onDrop={dropOnTime} />
+          ) : (
+            <div className="grid min-w-[640px] grid-cols-7 gap-1.5">
+              {weekdays.map((name) => (
+                <div key={name} className="px-2 py-1 text-[13px] text-muted">
+                  {name}
+                </div>
+              ))}
+              {days.map((cell) => {
+                const items = [
+                  ...tasks
+                    .filter((t) => t.dueDate === cell)
+                    .map((task) => ({ id: task._id, label: task.title, name: `${task.title}, due`, subject: task.subject, done: isDone(task), drag: { kind: "due", task } as Dragged, open: () => openTask({ task }) })),
+                  ...blocks
+                    .filter((b) => b.day === cell)
+                    .sort((a, b) => a.start - b.start)
+                    .map((block) => {
+                      const task = tasks.find((t) => t._id === block.task);
+                      return {
+                        id: block._id,
+                        label: `${clock(block.start)} ${task?.title ?? block.title}`,
+                        name: `${task?.title ?? block.title}, ${clock(block.start)}`,
+                        subject: task ? task.subject : block.subject,
+                        done: task?.status === "done",
+                        drag: { kind: "block", block, grabbed: 0 } as Dragged,
+                        open: () => openBlock({ block }),
+                      };
+                    }),
+                ];
+                const inMonth = cell.slice(0, 7) === day.slice(0, 7);
+                return (
+                  <div
+                    key={cell}
+                    data-day={cell}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      dropOnDate(cell);
+                    }}
+                    className={`flex min-h-[116px] min-w-0 flex-col gap-1 rounded-[10px] border p-1.5 ${cell === today ? "border-accent bg-soft" : "border-line"}`}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Open ${longDate(cell)}`}
+                      onClick={() => {
+                        setDay(cell);
+                        setView("day");
+                      }}
+                      className={`h-7 w-7 self-start rounded-md font-semibold hover:bg-page ${inMonth ? "" : "text-muted"}`}
+                    >
+                      {Number(cell.slice(8))}
+                    </button>
+                    {items.slice(0, 3).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        draggable
+                        aria-label={item.name}
+                        title={item.name}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", item.name);
+                          setDragged(item.drag);
+                        }}
+                        onClick={item.open}
+                        className={`min-h-6 truncate rounded-[5px] px-1.5 text-left text-xs font-semibold ${item.done ? "line-through opacity-70" : ""}`}
+                        style={colorStyle(subjects.find((s) => s._id === item.subject))}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                    {items.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDay(cell);
+                          setView("day");
+                        }}
+                        className="min-h-6 self-start rounded px-1.5 text-xs font-semibold text-soft-ink hover:underline"
+                      >
+                        {items.length - 3} more
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <Card title="Not planned yet" className="w-full xl:w-64">
+          <p className="-mt-2 mb-3 text-sm text-muted">Drag a task onto a day to set aside time for it, or press Plan.</p>
+          {unplanned.length === 0 ? (
+            <p>Every open task has time in the calendar.</p>
+          ) : (
+            <ul className="flex flex-col gap-2 xl:max-h-[620px] xl:overflow-y-auto">
+              {unplanned.map((task) => (
+                <li
+                  key={task._id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("text/plain", task.title);
+                    setDragged({ kind: "plan", task });
+                  }}
+                  onDragEnd={() => setDragged(null)}
+                  className="flex cursor-grab items-center justify-between gap-2 rounded-[10px] py-1.5 pl-3 pr-1"
+                  style={colorStyle(subjects.find((s) => s._id === task.subject))}
+                >
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold leading-snug">{task.title}</p>
+                    <p className="text-sm">{task.dueDate ? dueText(task, today) : `Plans ${duration(PLAN_MINUTES)}`}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Plan ${task.title}`}
+                    onClick={() => openBlock({ defaults: { task: task._id, day: view === "month" || day < today ? today : day } })}
+                    className="min-h-11 shrink-0 rounded-lg px-2.5 text-sm font-bold underline"
+                  >
+                    Plan
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

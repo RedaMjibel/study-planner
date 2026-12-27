@@ -1,8 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { changePassword } from "../api/auth";
 import { toApiError } from "../api/client";
+import { ProjectsSection, SubjectsSection } from "../components/ManageLists";
 import Button from "../components/ui/Button";
 import Field from "../components/ui/Field";
+import { canNotify, notificationsOn, setNotifications } from "../lib/notify";
 import { useAuthStore } from "../store/authStore";
 import { useNoticeStore } from "../store/noticeStore";
 import type { Theme } from "../types/user";
@@ -17,7 +20,7 @@ const section = "rounded-[14px] bg-card p-5 sm:p-6";
 
 function ProfileSection() {
   const user = useAuthStore((s) => s.user);
-  const saveName = useAuthStore((s) => s.saveName);
+  const saveProfile = useAuthStore((s) => s.saveProfile);
   const showNotice = useNoticeStore((s) => s.show);
   const [name, setName] = useState(user?.name ?? "");
   const [error, setError] = useState("");
@@ -28,7 +31,7 @@ function ProfileSection() {
     setBusy(true);
     setError("");
     try {
-      await saveName(name);
+      await saveProfile({ name });
       showNotice("Name saved");
     } catch (err) {
       const { message, fields } = toApiError(err);
@@ -70,6 +73,93 @@ function ThemeSection() {
           </label>
         ))}
       </fieldset>
+    </section>
+  );
+}
+
+function TimerSection() {
+  const user = useAuthStore((s) => s.user);
+  const saveProfile = useAuthStore((s) => s.saveProfile);
+  const showNotice = useNoticeStore((s) => s.show);
+  const [values, setValues] = useState({
+    focusMinutes: String(user?.focusMinutes ?? 25),
+    shortBreakMinutes: String(user?.shortBreakMinutes ?? 5),
+    longBreakMinutes: String(user?.longBreakMinutes ?? 15),
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const inputs = [
+    { key: "focusMinutes", label: "Focus" },
+    { key: "shortBreakMinutes", label: "Short break" },
+    { key: "longBreakMinutes", label: "Long break" },
+  ] as const;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    try {
+      await saveProfile({
+        focusMinutes: Number(values.focusMinutes),
+        shortBreakMinutes: Number(values.shortBreakMinutes),
+        longBreakMinutes: Number(values.longBreakMinutes),
+      });
+      showNotice("Timer lengths saved");
+    } catch (err) {
+      const { message, fields } = toApiError(err);
+      setErrors(fields);
+      if (Object.keys(fields).length === 0) showNotice(message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className={section}>
+      <h2 className="text-lg font-semibold">Focus timer</h2>
+      <p className="mb-4 mt-1 text-muted">In minutes. A timer that is already running keeps its length.</p>
+      <form onSubmit={handleSubmit} noValidate className="flex max-w-md flex-col items-start gap-4">
+        <div className="grid w-full gap-4 sm:grid-cols-3">
+          {inputs.map(({ key, label }) => (
+            <Field key={key} label={label} error={errors[key]}>
+              {(control) => <input {...control} type="number" inputMode="numeric" min={1} value={values[key]} onChange={(e) => setValues({ ...values, [key]: e.target.value })} />}
+            </Field>
+          ))}
+        </div>
+        <Button type="submit" variant="secondary" disabled={busy}>
+          Save lengths
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function NotificationsSection() {
+  const [on, setOn] = useState(notificationsOn);
+  const [blocked, setBlocked] = useState(false);
+
+  const toggle = async () => {
+    const next = await setNotifications(!on);
+    setBlocked(!on && !next);
+    setOn(next);
+  };
+
+  return (
+    <section className={section}>
+      <h2 className="text-lg font-semibold">Notifications</h2>
+      <p className="mb-3 mt-1 text-muted">Reminders always appear under the bell. Your browser can also show them while Study Planner is open in a tab.</p>
+      {canNotify() ? (
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 pr-4">
+          <input type="checkbox" checked={on} onChange={() => void toggle()} className="h-5 w-5 accent-accent" />
+          Show browser notifications on this device
+        </label>
+      ) : (
+        <p>This browser can't show notifications.</p>
+      )}
+      {blocked && (
+        <p role="alert" className="mt-1 text-danger-ink">
+          Your browser is blocking notifications. Allow them for this site in the browser's settings, then try again.
+        </p>
+      )}
     </section>
   );
 }
@@ -129,6 +219,12 @@ export default function Settings() {
   const logout = useAuthStore((s) => s.logout);
   const showNotice = useNoticeStore((s) => s.show);
 
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -147,6 +243,10 @@ export default function Settings() {
       </header>
       <div className="mt-6 flex flex-col gap-4">
         <ProfileSection />
+        <SubjectsSection />
+        <ProjectsSection />
+        <TimerSection />
+        <NotificationsSection />
         <ThemeSection />
         <PasswordSection />
       </div>

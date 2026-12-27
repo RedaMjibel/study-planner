@@ -1,6 +1,17 @@
 # Study Planner
 
-Plan study tasks in one place. React, TypeScript, Zustand and Tailwind on the front end; Express and MongoDB on the back end.
+Plan, do and review your studying in one place. React, TypeScript, Zustand and Tailwind on the front end; Express and MongoDB on the back end.
+
+## What it does
+
+- **Dashboard:** what's due, today's tasks, study time, streak and schedule
+- **Tasks:** due dates, subtasks, subjects, projects, tags, reminders, repeats, search and filters
+- **Board:** drag tasks between To do, In progress and Done
+- **Calendar:** plan by day, week or month, and drag tasks onto it
+- **Focus:** a Pomodoro timer, logged study time, weekly goals and streaks
+- **Notes:** notes with links to learning resources
+- **Statistics:** study time, finished tasks and progress, week by week
+- **Settings:** profile, subjects and goals, projects, timer lengths, notifications, theme and password
 
 ## Run it on your computer
 
@@ -30,6 +41,12 @@ The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SEC
 
 - The first account registered receives any tasks created before accounts existed.
 - Sessions last 7 days, in an httpOnly cookie. Changing the password signs out other devices.
+
+## Good to know
+
+- Finishing a repeating task adds the next one. Reopening it takes that one away again.
+- Reminders show while the app is open in a browser tab. There are no emails.
+- The focus timer keeps going across pages and reloads.
 
 ## Checks
 

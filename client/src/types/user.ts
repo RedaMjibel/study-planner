@@ -5,4 +5,9 @@ export type User = {
   name: string;
   email: string;
   theme: Theme;
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
 };
+
+export type ProfileInput = Partial<Omit<User, "id" | "email">>;

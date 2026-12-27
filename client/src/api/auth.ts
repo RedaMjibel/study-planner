@@ -1,4 +1,4 @@
-import type { Theme, User } from "../types/user";
+import type { ProfileInput, User } from "../types/user";
 import { http } from "./client";
 
 export type Credentials = { email: string; password: string };
@@ -9,7 +9,7 @@ export const register = async (data: Credentials & { name: string }) => (await h
 export const logout = async () => {
   await http.post("/auth/logout");
 };
-export const updateProfile = async (data: { name?: string; theme?: Theme }) => (await http.patch<User>("/users/me", data)).data;
+export const updateProfile = async (data: ProfileInput) => (await http.patch<User>("/users/me", data)).data;
 export const changePassword = async (data: { currentPassword: string; newPassword: string }) => {
   await http.put("/users/me/password", data);
 };

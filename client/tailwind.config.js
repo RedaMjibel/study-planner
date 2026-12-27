@@ -15,6 +15,7 @@ export default {
         muted: "var(--muted)",
         line: "var(--line)",
         control: "var(--control)",
+        bar: "var(--bar)",
         accent: { DEFAULT: "var(--accent)", on: "var(--accent-on)" },
         soft: { DEFAULT: "var(--soft)", ink: "var(--soft-ink)" },
         danger: { DEFAULT: "var(--danger)", ink: "var(--danger-ink)" },

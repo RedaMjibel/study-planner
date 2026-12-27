@@ -16,6 +16,23 @@
     --soft-ink: #3f30b5;
     --danger: #ffe0e0;
     --danger-ink: #a32020;
+    --bar: #b9aff7;
+    --blue: #dcebff;
+    --blue-ink: #1b4f91;
+    --orange: #ffe6cf;
+    --orange-ink: #8a4300;
+    --green: #d3f5e6;
+    --green-ink: #0e5f43;
+    --pink: #fbe0ec;
+    --pink-ink: #8c2257;
+    --violet: #e5e1ff;
+    --violet-ink: #3f30b5;
+    --teal: #cff3f3;
+    --teal-ink: #0b5560;
+    --yellow: #fff0bf;
+    --yellow-ink: #6b4e00;
+    --gray: #e6e7ee;
+    --gray-ink: #45465a;
     color-scheme: light;
   }
 
@@ -32,6 +49,23 @@
     --soft-ink: #cfc8ff;
     --danger: #4f2020;
     --danger-ink: #ffb4b4;
+    --bar: #6a5cd6;
+    --blue: #1c3554;
+    --blue-ink: #a9cfff;
+    --orange: #4a2e14;
+    --orange-ink: #ffc792;
+    --green: #143d30;
+    --green-ink: #8fe6c2;
+    --pink: #4a1f34;
+    --pink-ink: #ffb3d2;
+    --violet: #322c5c;
+    --violet-ink: #cfc8ff;
+    --teal: #123f45;
+    --teal-ink: #8fe3ea;
+    --yellow: #473a0e;
+    --yellow-ink: #ffdf80;
+    --gray: #34354a;
+    --gray-ink: #cfd0e2;
     color-scheme: dark;
   }
 

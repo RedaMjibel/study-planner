@@ -1,12 +1,19 @@
-import { useEffect } from "react";
+import { lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import Button from "./components/ui/Button";
 import Notice from "./components/ui/Notice";
-import Settings from "./pages/Settings";
 import SignIn from "./pages/SignIn";
-import Tasks from "./pages/Tasks";
 import { useAuthStore } from "./store/authStore";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Board = lazy(() => import("./pages/Board"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const Focus = lazy(() => import("./pages/Focus"));
+const Notes = lazy(() => import("./pages/Notes"));
+const Statistics = lazy(() => import("./pages/Statistics"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 function SignedInOnly() {
   const signedIn = useAuthStore((s) => s.state === "signed-in");
@@ -17,7 +24,7 @@ function SignedInOnly() {
 function GuestsOnly() {
   const signedIn = useAuthStore((s) => s.state === "signed-in");
   const from = (useLocation().state as { from?: string } | null)?.from;
-  return signedIn ? <Navigate to={from ?? "/tasks"} replace /> : <Outlet />;
+  return signedIn ? <Navigate to={from ?? "/"} replace /> : <Outlet />;
 }
 
 export default function App() {
@@ -55,11 +62,17 @@ export default function App() {
         </Route>
         <Route element={<SignedInOnly />}>
           <Route element={<AppLayout />}>
+            <Route path="/" element={<Dashboard />} />
             <Route path="/tasks" element={<Tasks />} />
+            <Route path="/board" element={<Board />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/focus" element={<Focus />} />
+            <Route path="/notes/:id?" element={<Notes />} />
+            <Route path="/statistics" element={<Statistics />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>
-        <Route path="*" element={<Navigate to="/tasks" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Notice />
     </BrowserRouter>

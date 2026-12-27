@@ -1,10 +1,13 @@
 import { create } from "zustand";
 import * as api from "../api/auth";
 import { setSessionEndedHandler, toApiError } from "../api/client";
-import type { Theme, User } from "../types/user";
+import type { ProfileInput, Theme, User } from "../types/user";
 import { useNoticeStore } from "./noticeStore";
-import { useTaskStore } from "./taskStore";
+import { useFilterStore } from "./filterStore";
+import { useFocusStore } from "./focusStore";
+import { usePlannerStore } from "./plannerStore";
 import { useThemeStore } from "./themeStore";
+import { useUiStore } from "./uiStore";
 
 type AuthStore = {
   state: "checking" | "guest" | "signed-in" | "unreachable";
@@ -14,18 +17,22 @@ type AuthStore = {
   login: (data: api.Credentials) => Promise<void>;
   register: (data: api.Credentials & { name: string }) => Promise<void>;
   logout: () => Promise<void>;
-  saveName: (name: string) => Promise<void>;
+  saveProfile: (data: Omit<ProfileInput, "theme">) => Promise<void>;
   saveTheme: (theme: Theme) => Promise<void>;
 };
 
 export const useAuthStore = create<AuthStore>((set, get) => {
   const enter = (user: User) => {
     useThemeStore.getState().setTheme(user.theme);
+    useFocusStore.getState().open(user);
     set({ user, state: "signed-in" });
   };
 
   const leave = () => {
-    useTaskStore.getState().reset();
+    usePlannerStore.getState().reset();
+    useFocusStore.getState().close();
+    useFilterStore.getState().clear();
+    useUiStore.getState().closeForms();
     set({ user: null, state: "guest" });
   };
 
@@ -64,7 +71,11 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       leave();
     },
 
-    saveName: async (name) => set({ user: await api.updateProfile({ name }) }),
+    saveProfile: async (data) => {
+      const user = await api.updateProfile(data);
+      set({ user });
+      useFocusStore.getState().setLengths({ focus: user.focusMinutes, short: user.shortBreakMinutes, long: user.longBreakMinutes });
+    },
 
     // Changes at once. If saving fails, the theme still applies in this browser.
     saveTheme: async (theme) => {

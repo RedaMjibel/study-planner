@@ -6,6 +6,11 @@ import { env } from "./config/env";
 import { requireAuth } from "./middleware/auth";
 import { errorHandler, notFound } from "./middleware/errors";
 import authRoutes from "./routes/authRoutes";
+import blockRoutes from "./routes/blockRoutes";
+import noteRoutes from "./routes/noteRoutes";
+import projectRoutes from "./routes/projectRoutes";
+import sessionRoutes from "./routes/sessionRoutes";
+import subjectRoutes from "./routes/subjectRoutes";
 import taskRoutes from "./routes/taskRoutes";
 import userRoutes from "./routes/userRoutes";
 
@@ -22,6 +27,11 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/users", requireAuth, userRoutes);
 app.use("/api/tasks", requireAuth, taskRoutes);
+app.use("/api/subjects", requireAuth, subjectRoutes);
+app.use("/api/projects", requireAuth, projectRoutes);
+app.use("/api/blocks", requireAuth, blockRoutes);
+app.use("/api/sessions", requireAuth, sessionRoutes);
+app.use("/api/notes", requireAuth, noteRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

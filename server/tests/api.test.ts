@@ -18,11 +18,11 @@ beforeAll(async () => {
   await mongoose.connect(process.env.MONGO_URI as string, { serverSelectionTimeoutMS: 5000 });
   // These tests empty the database, so never let them near a real one.
   if (!mongoose.connection.name.endsWith("-test")) throw new Error("Refusing to run: not a test database");
-  await User.init();
+  for (const model of Object.values(mongoose.models)) await model.init();
 });
 
 beforeEach(async () => {
-  await Promise.all([User.deleteMany({}), Task.deleteMany({})]);
+  for (const model of Object.values(mongoose.models)) await model.deleteMany({});
 });
 
 afterAll(async () => {
@@ -33,7 +33,15 @@ describe("accounts", () => {
   it("registers, signs out and signs back in", async () => {
     const agent = await signUp();
     const me = await agent.get("/api/auth/me").expect(200);
-    expect(me.body).toEqual({ id: expect.any(String), name: "Amina", email: "amina@example.com", theme: "system" });
+    expect(me.body).toEqual({
+      id: expect.any(String),
+      name: "Amina",
+      email: "amina@example.com",
+      theme: "system",
+      focusMinutes: 25,
+      shortBreakMinutes: 5,
+      longBreakMinutes: 15,
+    });
 
     await agent.post("/api/auth/logout").expect(204);
     await agent.get("/api/auth/me").expect(401);
@@ -111,7 +119,7 @@ describe("tasks", () => {
     expect(task).toMatchObject({ title: "Read chapter 4", status: "todo", priority: "medium", tags: [] });
 
     const { body: updated } = await agent.put(`/api/tasks/${task._id}`).send({ status: "done" }).expect(200);
-    expect(updated).toMatchObject({ title: "Read chapter 4", status: "done" });
+    expect(updated.task).toMatchObject({ title: "Read chapter 4", status: "done", completedAt: expect.any(String) });
 
     await agent.delete(`/api/tasks/${task._id}`).expect(204);
     expect((await agent.get("/api/tasks").expect(200)).body).toEqual([]);

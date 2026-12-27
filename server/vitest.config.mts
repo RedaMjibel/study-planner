@@ -2,6 +2,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    // The test files share one database, so they take turns.
+    fileParallelism: false,
+    // Creating accounts is slow on purpose, because passwords are hashed.
+    testTimeout: 20000,
+    hookTimeout: 20000,
     include: ["tests/**/*.test.ts"],
     env: {
       NODE_ENV: "test",

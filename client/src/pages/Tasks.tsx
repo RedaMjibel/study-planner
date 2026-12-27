@@ -1,126 +1,178 @@
-import { useEffect, useMemo, useState } from "react";
-import TaskCard from "../components/TaskCard";
-import TaskForm from "../components/TaskForm";
+import { useMemo, useState } from "react";
+import TaskRow from "../components/TaskRow";
 import Button from "../components/ui/Button";
-import Icon from "../components/ui/Icon";
-import { useTaskStore, type Filters } from "../store/taskStore";
+import Empty from "../components/ui/Empty";
+import Segments from "../components/ui/Segments";
+import { addDays } from "../lib/dates";
+import { byDue, groupNames, groupOf, isDone, isOverdue } from "../lib/tasks";
+import { useNow, useToday } from "../store/clockStore";
+import { noFilters, useFilterStore, type Filters } from "../store/filterStore";
+import { usePlannerStore } from "../store/plannerStore";
+import { useUiStore } from "../store/uiStore";
 
-const tabs: { value: Filters["status"]; label: string }[] = [
+const statuses: { value: Filters["status"]; label: string }[] = [
   { value: "all", label: "All" },
   { value: "todo", label: "To do" },
   { value: "in-progress", label: "In progress" },
   { value: "done", label: "Done" },
 ];
 
+const PAGE = 20;
+const selectStyle = "min-h-11 max-w-44 rounded-[10px] border border-control bg-card px-3 font-medium";
+
 export default function Tasks() {
-  const { tasks, state, error, filters, fetchTasks, setFilters } = useTaskStore();
-  const [creating, setCreating] = useState(false);
+  const { tasks, subjects, projects } = usePlannerStore();
+  const { filters, setFilters, clear } = useFilterStore();
+  const openTask = useUiStore((s) => s.openTask);
+  const now = useNow();
+  const today = useToday();
+  const [finishedShown, setFinishedShown] = useState(PAGE);
 
-  useEffect(() => {
-    void fetchTasks();
-  }, [fetchTasks]);
+  const tags = useMemo(() => [...new Set(tasks.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b)), [tasks]);
 
-  const visible = useMemo(
-    () =>
-      tasks.filter(
-        (t) => (filters.status === "all" || t.status === filters.status) && (filters.priority === "all" || t.priority === filters.priority)
-      ),
-    [tasks, filters]
-  );
+  const visible = useMemo(() => {
+    const words = filters.text.toLowerCase().split(/\s+/).filter(Boolean);
+    const weekAhead = addDays(today, 7);
+    return tasks.filter((t) => {
+      const text = [t.title, t.description, ...t.tags, ...t.subtasks.map((s) => s.title)].join(" ").toLowerCase();
+      const due =
+        filters.due === "all" ||
+        (filters.due === "overdue" && isOverdue(t, now)) ||
+        (filters.due === "today" && t.dueDate === today) ||
+        (filters.due === "week" && t.dueDate !== null && t.dueDate >= today && t.dueDate <= weekAhead) ||
+        (filters.due === "none" && !t.dueDate);
+      return (
+        due &&
+        words.every((w) => text.includes(w)) &&
+        (filters.status === "all" || t.status === filters.status) &&
+        (filters.priority === "all" || t.priority === filters.priority) &&
+        (filters.subject === "all" || (t.subject ?? "none") === filters.subject) &&
+        (filters.project === "all" || (t.project ?? "none") === filters.project) &&
+        (filters.tag === "all" || t.tags.includes(filters.tag))
+      );
+    });
+  }, [tasks, filters, now, today]);
 
-  const doneCount = tasks.filter((t) => t.status === "done").length;
+  const groups = groupNames
+    .map((name) => {
+      const items = visible.filter((t) => groupOf(t, now) === name);
+      items.sort(name === "Finished" ? (a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "") : byDue);
+      return { name, items };
+    })
+    .filter((g) => g.items.length > 0);
+
+  const doneCount = tasks.filter(isDone).length;
+  const filtered = Object.keys(noFilters).some((key) => filters[key as keyof Filters] !== noFilters[key as keyof Filters]);
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight">Tasks</h1>
-          {state === "ready" && tasks.length > 0 && (
-            <p className="mt-1 text-muted">
-              {tasks.length - doneCount} open, {doneCount} done
-            </p>
-          )}
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          New task
-          <Icon name="plus" size={18} />
-        </Button>
-      </header>
-
-      {state === "loading" && tasks.length === 0 && (
-        <p role="status" className="mt-6 rounded-[14px] bg-card px-5 py-12 text-center text-muted">
-          Loading your tasks…
+      <h1 className="text-[28px] font-bold leading-tight">Tasks</h1>
+      {tasks.length > 0 && (
+        <p className="mt-1 text-muted">
+          {tasks.length - doneCount} open, {doneCount} done
         </p>
       )}
 
-      {state === "failed" && (
-        <section role="alert" className="mt-6 rounded-[14px] bg-card px-5 py-12 text-center">
-          <h2 className="text-lg font-semibold">Your tasks didn't load</h2>
-          <p className="mb-5 mt-1.5 text-muted">{error}</p>
-          <Button variant="secondary" onClick={() => void fetchTasks()}>
-            Try again
-          </Button>
-        </section>
-      )}
-
-      {state === "ready" && tasks.length === 0 && (
-        <section className="mt-6 rounded-[14px] bg-card px-5 py-12 text-center">
-          <h2 className="text-lg font-semibold">Nothing to study yet</h2>
-          <p className="mb-5 mt-1.5 text-muted">Add your first task and it will show up here.</p>
-          <Button onClick={() => setCreating(true)}>Add a task</Button>
-        </section>
-      )}
-
-      {state !== "failed" && tasks.length > 0 && (
+      {tasks.length === 0 ? (
+        <div className="mt-6">
+          <Empty title="Nothing to study yet" action={<Button onClick={() => openTask()}>Add a task</Button>}>
+            Add your first task and it will show up here.
+          </Empty>
+        </div>
+      ) : (
         <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5">
-            <div role="group" aria-label="Status" className="flex flex-wrap gap-1 rounded-xl bg-card p-1">
-              {tabs.map((tab) => {
-                const active = filters.status === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setFilters({ status: tab.value })}
-                    className={`min-h-11 rounded-[9px] px-3 font-semibold sm:px-4 ${active ? "bg-soft text-soft-ink" : "text-muted hover:bg-page"}`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-            <select
-              aria-label="Priority"
-              value={filters.priority}
-              onChange={(e) => setFilters({ priority: e.target.value as Filters["priority"] })}
-              className="min-h-11 rounded-[10px] border border-control bg-card px-3 font-medium"
-            >
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <Segments label="Status" options={statuses} value={filters.status} onChange={(status) => setFilters({ status })} />
+            <input
+              type="search"
+              aria-label="Find in tasks"
+              placeholder="Find in tasks"
+              value={filters.text}
+              onChange={(e) => setFilters({ text: e.target.value })}
+              className="min-h-11 min-w-0 flex-1 basis-44 rounded-[10px] border border-control bg-card px-3"
+            />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+            <select aria-label="Subject" value={filters.subject} onChange={(e) => setFilters({ subject: e.target.value })} className={selectStyle}>
+              <option value="all">All subjects</option>
+              {subjects.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                </option>
+              ))}
+              <option value="none">No subject</option>
+            </select>
+            <select aria-label="Project" value={filters.project} onChange={(e) => setFilters({ project: e.target.value })} className={selectStyle}>
+              <option value="all">All projects</option>
+              {projects.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.category ? `${p.category}: ${p.name}` : p.name}
+                </option>
+              ))}
+              <option value="none">No project</option>
+            </select>
+            <select aria-label="Priority" value={filters.priority} onChange={(e) => setFilters({ priority: e.target.value as Filters["priority"] })} className={selectStyle}>
               <option value="all">Any priority</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
             </select>
-          </div>
-
-          {visible.length > 0 ? (
-            <ul className="mt-4 divide-y divide-line rounded-[14px] bg-card px-4 py-1 sm:px-5">
-              {visible.map((task) => (
-                <TaskCard key={task._id} task={task} />
-              ))}
-            </ul>
-          ) : (
-            <section className="mt-4 rounded-[14px] bg-card px-5 py-12 text-center">
-              <h2 className="text-lg font-semibold">No tasks match these filters</h2>
-              <Button variant="secondary" className="mt-5" onClick={() => setFilters({ status: "all", priority: "all" })}>
+            <select aria-label="Due" value={filters.due} onChange={(e) => setFilters({ due: e.target.value as Filters["due"] })} className={selectStyle}>
+              <option value="all">Any due date</option>
+              <option value="overdue">Overdue</option>
+              <option value="today">Today</option>
+              <option value="week">Next 7 days</option>
+              <option value="none">No due date</option>
+            </select>
+            {tags.length > 0 && (
+              <select aria-label="Tag" value={filters.tag} onChange={(e) => setFilters({ tag: e.target.value })} className={selectStyle}>
+                <option value="all">Any tag</option>
+                {tags.map((tag) => (
+                  <option key={tag}>{tag}</option>
+                ))}
+              </select>
+            )}
+            {filtered && (
+              <Button variant="quiet" onClick={clear}>
                 Clear filters
               </Button>
-            </section>
-          )}
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-col gap-6">
+            {groups.map((group) => {
+              const shown = group.name === "Finished" ? group.items.slice(0, finishedShown) : group.items;
+              return (
+                <section key={group.name}>
+                  <h2 className="mb-2.5 text-lg font-semibold">
+                    {group.name} <span className="font-medium text-muted">{group.items.length}</span>
+                  </h2>
+                  <ul className="divide-y divide-line rounded-[14px] bg-card px-4 py-1 sm:px-5">
+                    {shown.map((task) => (
+                      <TaskRow key={task._id} task={task} />
+                    ))}
+                  </ul>
+                  {shown.length < group.items.length && (
+                    <Button variant="quiet" className="mt-2" onClick={() => setFinishedShown(finishedShown + PAGE)}>
+                      Show more
+                    </Button>
+                  )}
+                </section>
+              );
+            })}
+            {groups.length === 0 && (
+              <Empty
+                title="No tasks match these filters"
+                action={
+                  <Button variant="secondary" onClick={clear}>
+                    Show all tasks
+                  </Button>
+                }
+              />
+            )}
+          </div>
         </>
       )}
-
-      {creating && <TaskForm onClose={() => setCreating(false)} />}
     </>
   );
 }

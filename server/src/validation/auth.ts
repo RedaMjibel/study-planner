@@ -15,10 +15,16 @@ const newPassword = z
   .refine((value) => Buffer.byteLength(value) <= 72, "Use a shorter password");
 const password = z.string("Enter your password").min(1, "Enter your password").max(200, "Enter your password");
 
+const minutes = (max: number) =>
+  z.number("Use a number of minutes").int("Use whole minutes").min(1, "Use at least 1 minute").max(max, `Use ${max} minutes or fewer`);
+
 export const registerSchema = z.object({ name, email, password: newPassword });
 export const loginSchema = z.object({ email, password });
 export const updateProfileSchema = z.object({
   name: name.optional(),
   theme: z.enum(["system", "light", "dark"]).optional(),
+  focusMinutes: minutes(180).optional(),
+  shortBreakMinutes: minutes(60).optional(),
+  longBreakMinutes: minutes(120).optional(),
 });
 export const changePasswordSchema = z.object({ currentPassword: password, newPassword });
