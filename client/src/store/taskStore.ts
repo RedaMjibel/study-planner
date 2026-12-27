@@ -1,82 +1,61 @@
 import { create } from "zustand";
-import type { Task } from "../types/task";
 import * as api from "../api/tasks";
+import { toApiError } from "../api/client";
+import type { Priority, Status, Task, TaskInput } from "../types/task";
 
-type FilterState = {
-  status: "all" | "todo" | "in-progress" | "done";
-  priority: "all" | "low" | "medium" | "high";
+export type Filters = {
+  status: "all" | Status;
+  priority: "all" | Priority;
 };
 
 type TaskStore = {
   tasks: Task[];
-  loading: boolean;
-
-  filters: FilterState;
+  state: "loading" | "ready" | "failed";
+  error: string;
+  filters: Filters;
 
   fetchTasks: () => Promise<void>;
-  addTask: (task: Partial<Task>) => Promise<void>;
-  updateTask: (id: string, task: Partial<Task>) => Promise<void>;
+  addTask: (task: TaskInput) => Promise<void>;
+  updateTask: (id: string, task: TaskInput) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
-
-  setFilters: (filters: Partial<FilterState>) => void;
-  getFilteredTasks: () => Task[];
+  setFilters: (filters: Partial<Filters>) => void;
+  reset: () => void;
 };
-export const useTaskStore = create<TaskStore>((set, get) => ({
-  tasks: [],
-  loading: false,
 
-  filters: {
-    status: "all",
-    priority: "all",
-  },
+const empty = {
+  tasks: [],
+  state: "loading" as const,
+  error: "",
+  filters: { status: "all", priority: "all" } as Filters,
+};
+
+export const useTaskStore = create<TaskStore>((set) => ({
+  ...empty,
 
   fetchTasks: async () => {
-    set({ loading: true });
-    const data = await api.getTasks();
-    set({ tasks: data, loading: false });
+    set({ state: "loading", error: "" });
+    try {
+      set({ tasks: await api.getTasks(), state: "ready" });
+    } catch (error) {
+      set({ state: "failed", error: toApiError(error).message });
+    }
   },
 
   addTask: async (task) => {
-    const newTask = await api.createTask(task);
-    set({ tasks: [...get().tasks, newTask] });
+    const created = await api.createTask(task);
+    set((s) => ({ tasks: [created, ...s.tasks] }));
   },
 
   updateTask: async (id, task) => {
-  const updated = await api.updateTask(id, task);
-
-  set((state) => ({
-    tasks: state.tasks.map((t) =>
-      t._id === id ? updated : t
-    ),
-  }));
-},
+    const updated = await api.updateTask(id, task);
+    set((s) => ({ tasks: s.tasks.map((t) => (t._id === id ? updated : t)) }));
+  },
 
   deleteTask: async (id) => {
-  await api.deleteTask(id);
-
-  set((state) => ({
-    tasks: state.tasks.filter((t) => t._id !== id),
-  }));
-},
-
-  setFilters: (filters) =>
-    set((state) => ({
-      filters: { ...state.filters, ...filters },
-    })),
-
-  getFilteredTasks: () => {
-    const { tasks, filters } = get();
-
-    return tasks.filter((task) => {
-      const statusMatch =
-        filters.status === "all" ||
-        task.status === filters.status;
-
-      const priorityMatch =
-        filters.priority === "all" ||
-        task.priority === filters.priority;
-
-      return statusMatch && priorityMatch;
-    });
+    await api.deleteTask(id);
+    set((s) => ({ tasks: s.tasks.filter((t) => t._id !== id) }));
   },
+
+  setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
+  reset: () => set(empty),
 }));

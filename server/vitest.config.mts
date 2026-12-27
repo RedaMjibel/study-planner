@@ -1,0 +1,12 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    include: ["tests/**/*.test.ts"],
+    env: {
+      NODE_ENV: "test",
+      MONGO_URI: process.env.TEST_MONGO_URI ?? "mongodb://127.0.0.1:27017/study-planner-test",
+      JWT_SECRET: "only-used-by-the-automated-tests-0123456789",
+    },
+  },
+});

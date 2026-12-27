@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets: copy server/.env.example, or run "npm run setup" in server/
+.env
+.env.*
+!.env.example

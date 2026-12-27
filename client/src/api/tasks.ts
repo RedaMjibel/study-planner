@@ -1,24 +1,9 @@
-import axios from "axios";
-import type { Task } from "../types/task";
+import type { Task, TaskInput } from "../types/task";
+import { http } from "./client";
 
-const API = "http://localhost:5000/api/tasks";
-
-export const getTasks = async (): Promise<Task[]> => {
-  const res = await axios.get(API);
-  return res.data;
-};
-
-export const createTask = async (task: Partial<Task>) => {
-  const res = await axios.post(API, task);
-  return res.data;
-};
-
-export const updateTask = async (id: string, data: Partial<Task>) => {
-  const res = await axios.put(`${API}/${id}`, data);
-  return res.data;
-};
-
+export const getTasks = async () => (await http.get<Task[]>("/tasks")).data;
+export const createTask = async (task: TaskInput) => (await http.post<Task>("/tasks", task)).data;
+export const updateTask = async (id: string, data: TaskInput) => (await http.put<Task>(`/tasks/${id}`, data)).data;
 export const deleteTask = async (id: string) => {
-  const res = await axios.delete(`${API}/${id}`);
-  return res.data;
+  await http.delete(`/tasks/${id}`);
 };
