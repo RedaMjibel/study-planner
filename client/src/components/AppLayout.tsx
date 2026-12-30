@@ -1,13 +1,16 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isShortcut } from "../lib/shortcuts";
+import { timerText } from "../lib/timer";
 import { useAuthStore } from "../store/authStore";
 import { useClockStore } from "../store/clockStore";
-import { timeLeft, useFocusStore } from "../store/focusStore";
+import { useFocusStore } from "../store/focusStore";
 import { usePlannerStore } from "../store/plannerStore";
 import { useThemeStore } from "../store/themeStore";
 import { useUiStore } from "../store/uiStore";
 import BlockForm from "./BlockForm";
+import ExamForm from "./ExamForm";
+import LessonForm from "./LessonForm";
 import CrashGuard from "./CrashGuard";
 import NotificationBell from "./NotificationBell";
 import SearchBox from "./SearchBox";
@@ -23,14 +26,15 @@ const dashboard: NavItem = { to: "/", label: "Dashboard", icon: "dashboard" };
 const tasks: NavItem = { to: "/tasks", label: "Tasks", icon: "tasks" };
 const board: NavItem = { to: "/board", label: "Board", icon: "board" };
 const calendar: NavItem = { to: "/calendar", label: "Calendar", icon: "calendar" };
+const exams: NavItem = { to: "/exams", label: "Exams", icon: "exams" };
 const focus: NavItem = { to: "/focus", label: "Focus", icon: "focus" };
 const notes: NavItem = { to: "/notes", label: "Notes", icon: "notes" };
 const statistics: NavItem = { to: "/statistics", label: "Statistics", icon: "statistics" };
 const settings: NavItem = { to: "/settings", label: "Settings", icon: "settings" };
 
-const all = [dashboard, tasks, board, calendar, focus, notes, statistics, settings];
+const all = [dashboard, tasks, board, calendar, exams, focus, notes, statistics, settings];
 const onPhone = [{ ...dashboard, label: "Home" }, tasks, focus, calendar];
-const underMore = [board, notes, statistics, settings];
+const underMore = [board, exams, notes, statistics, settings];
 
 const phoneTab = "flex min-h-[52px] flex-col items-center justify-center gap-1 text-[13px] font-semibold";
 
@@ -48,8 +52,7 @@ function useClockwork() {
     const fast = () => {
       tick();
       const timer = useFocusStore.getState();
-      const seconds = Math.ceil(timeLeft(timer, Date.now()) / 1000);
-      document.title = timer.status === "running" ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} Study Planner` : "Study Planner";
+      document.title = timer.status === "running" ? `${timerText(timer, Date.now())} Study Planner` : "Study Planner";
     };
     slow();
     const slowId = window.setInterval(slow, 20_000);
@@ -71,7 +74,7 @@ function useShortcuts(showList: () => void) {
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (!isShortcut(e)) return;
-      const page = /^[1-8]$/.test(e.key) ? all[Number(e.key) - 1] : undefined;
+      const page = /^[1-9]$/.test(e.key) ? all[Number(e.key) - 1] : undefined;
       // These need the planner, which may still be loading.
       const ready = usePlannerStore.getState().state === "ready";
       if (page) navigate(page.to);
@@ -92,7 +95,7 @@ export default function AppLayout() {
   const saveTheme = useAuthStore((s) => s.saveTheme);
   const dark = useThemeStore((s) => s.dark);
   const { state, error, load } = usePlannerStore();
-  const { taskForm, blockForm, openTask, closeForms } = useUiStore();
+  const { taskForm, blockForm, lessonForm, examForm, openTask, closeForms } = useUiStore();
   const [more, setMore] = useState(false);
   const [keys, setKeys] = useState(false);
   const showKeys = useCallback(() => setKeys(true), []);
@@ -197,6 +200,8 @@ export default function AppLayout() {
         </Dialog>
       )}
       {taskForm && <TaskForm task={taskForm.task} defaults={taskForm.defaults} onClose={closeForms} />}
+      {lessonForm && <LessonForm lesson={lessonForm.lesson} day={lessonForm.day} onClose={closeForms} />}
+      {examForm && <ExamForm exam={examForm.exam} onClose={closeForms} />}
       {blockForm && <BlockForm block={blockForm.block} defaults={blockForm.defaults} onClose={closeForms} />}
     </div>
   );

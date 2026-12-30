@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import { toApiError } from "../api/client";
-import { blocksApi, notesApi, projectsApi, sessionsApi, subjectsApi, undoDelete } from "../api/planner";
+import { blocksApi, examsApi, lessonsApi, notesApi, projectsApi, sessionsApi, subjectsApi, undoDelete } from "../api/planner";
 import * as tasksApi from "../api/tasks";
-import { addDays, toDay } from "../lib/dates";
-import type { Block, BlockInput, DayTotal, Note, NoteInput, Project, ProjectInput, Session, SessionInput, Subject, SubjectInput } from "../types/planner";
+import { addDays, shortDate, toDay } from "../lib/dates";
+import type { Block, BlockInput, DayTotal, Exam, ExamInput, Lesson, LessonInput, Note, NoteInput, Project, ProjectInput, Session, SessionInput, Subject, SubjectInput } from "../types/planner";
 import type { Task, TaskInput } from "../types/task";
 import { useNoticeStore } from "./noticeStore";
 
@@ -13,6 +13,8 @@ type Data = {
   projects: Project[];
   blocks: Block[];
   notes: Note[];
+  lessons: Lesson[];
+  exams: Exam[];
   /** Today's sessions. Older ones are only in `totals`. */
   sessions: Session[];
   totals: DayTotal[];
@@ -50,6 +52,18 @@ type PlannerStore = Data & {
   updateNote: (id: string, data: NoteInput) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
 
+  addLesson: (data: LessonInput) => Promise<void>;
+  updateLesson: (id: string, data: LessonInput) => Promise<void>;
+  deleteLesson: (id: string) => Promise<void>;
+  /** Leaves out one day, such as a holiday. */
+  skipLesson: (lesson: Lesson, day: string) => Promise<void>;
+
+  addExam: (data: ExamInput) => Promise<void>;
+  updateExam: (id: string, data: ExamInput) => Promise<void>;
+  /** Shows the change at once, and takes it back if saving fails. */
+  quickUpdateExam: (id: string, data: ExamInput) => Promise<void>;
+  deleteExam: (id: string) => Promise<void>;
+
   addSession: (data: SessionInput) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
   /** Picks up sessions saved by another tab. */
@@ -65,6 +79,8 @@ const empty: Data & Pick<PlannerStore, "state" | "error" | "span"> = {
   projects: [],
   blocks: [],
   notes: [],
+  lessons: [],
+  exams: [],
   sessions: [],
   totals: [],
   state: "loading",
@@ -100,16 +116,18 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
   const fetchAll = async () => {
     const today = toDay(Date.now());
     const span = get().span ?? { from: addDays(today, -14), to: addDays(today, 90) };
-    const [tasks, subjects, projects, blocks, notes, sessions, totals] = await Promise.all([
+    const [tasks, subjects, projects, blocks, notes, lessons, exams, sessions, totals] = await Promise.all([
       tasksApi.getTasks(),
       subjectsApi.list(),
       projectsApi.list(),
       blocksApi.between(span.from, span.to),
       notesApi.list(),
+      lessonsApi.list(),
+      examsApi.list(),
       sessionsApi.between(today, today),
       sessionsApi.summary(),
     ]);
-    set({ span, tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, sessions, totals, state: "ready" });
+    set({ span, tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, lessons, exams, sessions, totals, state: "ready" });
   };
 
   const offerUndo = (message: string, id: string) => {
@@ -180,6 +198,8 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
         tasks: unlink(s.tasks, id),
         blocks: unlink(s.blocks, id),
         notes: unlink(s.notes, id),
+        lessons: unlink(s.lessons, id),
+        exams: unlink(s.exams, id),
         sessions: unlink(s.sessions, id),
         totals,
       }));
@@ -238,6 +258,53 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       const undo = await notesApi.remove(id);
       set((s) => ({ notes: without(s.notes, id) }));
       offerUndo("Note deleted", undo);
+    },
+
+    addLesson: async (data) => {
+      const lesson = await lessonsApi.create(data);
+      set((s) => ({ lessons: [...s.lessons, lesson] }));
+    },
+    updateLesson: async (id, data) => {
+      const lesson = await lessonsApi.update(id, data);
+      set((s) => ({ lessons: replace(s.lessons, lesson) }));
+    },
+    deleteLesson: async (id) => {
+      const undo = await lessonsApi.remove(id);
+      set((s) => ({ lessons: without(s.lessons, id) }));
+      offerUndo("Class deleted", undo);
+    },
+    skipLesson: async (lesson, day) => {
+      const { updateLesson } = get();
+      const { show } = useNoticeStore.getState();
+      const { _id, ...data } = lesson;
+      await updateLesson(_id, { ...data, skipped: [...lesson.skipped, day] });
+      const putBack = () => updateLesson(_id, data).catch((error) => show(toApiError(error).message));
+      show(`No ${lesson.title} on ${shortDate(day)}`, { action: { label: "Undo", run: () => void putBack() } });
+    },
+
+    addExam: async (data) => {
+      const exam = await examsApi.create(data);
+      set((s) => ({ exams: [...s.exams, exam] }));
+    },
+    updateExam: async (id, data) => {
+      const exam = await examsApi.update(id, data);
+      set((s) => ({ exams: replace(s.exams, exam) }));
+    },
+    quickUpdateExam: async (id, data) => {
+      const before = get().exams.find((e) => e._id === id);
+      if (!before) return;
+      set((s) => ({ exams: replace(s.exams, { ...before, ...data }) }));
+      try {
+        await examsApi.update(id, data);
+      } catch (error) {
+        set((s) => ({ exams: replace(s.exams, before) }));
+        throw error;
+      }
+    },
+    deleteExam: async (id) => {
+      const undo = await examsApi.remove(id);
+      set((s) => ({ exams: without(s.exams, id) }));
+      offerUndo("Exam deleted", undo);
     },
 
     addSession: async (data) => {

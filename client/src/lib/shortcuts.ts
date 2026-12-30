@@ -8,7 +8,7 @@ export const setShortcuts = (on: boolean) => store(KEY, on);
 export const shortcuts = [
   { keys: "N", does: "Add a task" },
   { keys: "/", does: "Search" },
-  { keys: "1 to 8", does: "Open a page, in menu order" },
+  { keys: "1 to 9", does: "Open a page, in menu order" },
   { keys: "?", does: "Show this list" },
 ];
 

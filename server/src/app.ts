@@ -7,6 +7,8 @@ import { requireAuth } from "./middleware/auth";
 import { errorHandler, notFound } from "./middleware/errors";
 import authRoutes from "./routes/authRoutes";
 import blockRoutes from "./routes/blockRoutes";
+import examRoutes from "./routes/examRoutes";
+import lessonRoutes from "./routes/lessonRoutes";
 import noteRoutes from "./routes/noteRoutes";
 import projectRoutes from "./routes/projectRoutes";
 import sessionRoutes from "./routes/sessionRoutes";
@@ -33,6 +35,8 @@ app.use("/api/projects", requireAuth, projectRoutes);
 app.use("/api/blocks", requireAuth, blockRoutes);
 app.use("/api/sessions", requireAuth, sessionRoutes);
 app.use("/api/notes", requireAuth, noteRoutes);
+app.use("/api/classes", requireAuth, lessonRoutes);
+app.use("/api/exams", requireAuth, examRoutes);
 app.use("/api/trash", requireAuth, trashRoutes);
 
 app.use(notFound);

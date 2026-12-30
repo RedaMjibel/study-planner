@@ -186,6 +186,8 @@ it("keeps every kind of record private", async () => {
     projects: { name: "Exams" },
     notes: { title: "Note" },
     blocks: { title: "Lecture", day: "2027-01-14", start: 600, minutes: 60 },
+    classes: lesson,
+    exams: { title: "Final", day: "2027-02-01" },
   };
   for (const [path, body] of Object.entries(records)) {
     const { _id } = await add(path, body);
@@ -196,6 +198,38 @@ it("keeps every kind of record private", async () => {
     expect(await list(path + range)).toHaveLength(1);
     await request(app).get(`/api/${path}`).expect(401);
   }
+});
+
+const lesson = { title: "Maths lecture", weekdays: [3, 1, 3], start: 540, minutes: 90, from: "2027-01-04" };
+
+describe("classes", () => {
+  it("saves a repeating class with sensible defaults", async () => {
+    const saved = await add("classes", { ...lesson, place: "Room 12" });
+    expect(saved).toMatchObject({ weekdays: [1, 3], everyWeeks: 1, until: null, skipped: [], place: "Room 12", teacher: "" });
+    const { _id } = saved;
+    await agent.put(`/api/classes/${_id}`).send({ ...lesson, everyWeeks: 2, skipped: ["2027-01-18"] }).expect(200);
+    expect((await list("classes"))[0]).toMatchObject({ everyWeeks: 2, skipped: ["2027-01-18"] });
+  });
+
+  it("refuses times and dates that can't be right", async () => {
+    const fields = async (change: object) => Object.keys((await agent.post("/api/classes").send({ ...lesson, ...change }).expect(400)).body.fields);
+    expect(await fields({ weekdays: [] })).toEqual(["weekdays"]);
+    expect(await fields({ start: 1400 })).toEqual(["minutes"]);
+    expect(await fields({ until: "2027-01-01" })).toEqual(["until"]);
+    expect(await fields({ everyWeeks: 3 })).toEqual(["everyWeeks"]);
+  });
+});
+
+describe("exams", () => {
+  it("keeps chapters and how well they are known", async () => {
+    const exam = await add("exams", { title: "Final", day: "2027-02-01", topics: [{ title: "Limits" }, { title: "Series", level: "known" }] });
+    expect(exam.topics.map((t: { level: string }) => t.level)).toEqual(["to-learn", "known"]);
+    const topics = exam.topics.map((t: object) => ({ ...t, level: "learning" }));
+    const { body } = await agent.put(`/api/exams/${exam._id}`).send({ topics }).expect(200);
+    expect(body).toMatchObject({ title: "Final", day: "2027-02-01" });
+    expect(body.topics[0]).toMatchObject({ _id: exam.topics[0]._id, level: "learning" });
+    await agent.post("/api/exams").send({ title: "No day" }).expect(400);
+  });
 });
 
 describe("undoing a delete", () => {
@@ -252,6 +286,20 @@ describe("undoing a delete", () => {
     expect(await list("sessions?from=2027-01-14&to=2027-01-14")).toEqual([session]);
   });
 
+  it("restores classes and exams, also with their subject", async () => {
+    const subject = await add("subjects", { name: "Maths" });
+    const taught = await add("classes", { ...lesson, subject: subject._id });
+    const exam = await add("exams", { title: "Final", day: "2027-02-01", subject: subject._id, topics: [{ title: "Limits" }] });
+
+    for (const path of [`classes/${taught._id}`, `exams/${exam._id}`]) await undo(await remove(path)).expect(204);
+    const id = await remove(`subjects/${subject._id}`);
+    expect((await list("classes"))[0].subject).toBeNull();
+    expect((await list("exams"))[0].subject).toBeNull();
+    await undo(id).expect(204);
+    expect(await list("classes")).toEqual([taught]);
+    expect(await list("exams")).toEqual([exam]);
+  });
+
   it("copes with a taken name and with links that are gone", async () => {
     const subject = await add("subjects", { name: "Physics" });
     const note = await add("notes", { title: "Formulas", subject: subject._id });
@@ -278,13 +326,15 @@ describe("backup", () => {
     await add("subjects", { name: "Physics" });
     await add("tasks", { title: "Mine" });
     await add("notes", { title: "Formulas" });
+    await add("classes", lesson);
+    await add("exams", { title: "Final", day: "2027-02-01" });
     await add("tasks", { title: "Theirs" }, other);
 
     const res = await agent.get("/api/users/me/export").expect(200);
     expect(res.headers["content-disposition"]).toContain("study-planner-backup.json");
     expect(res.body.profile.email).toBe("first@example.com");
     expect(res.body.tasks.map((t: { title: string }) => t.title)).toEqual(["Mine"]);
-    expect(res.body.notes).toHaveLength(1);
+    for (const part of ["notes", "classes", "exams"]) expect(res.body[part]).toHaveLength(1);
     expect(res.text).not.toMatch(/passwordHash|"owner"/);
     await request(app).get("/api/users/me/export").expect(401);
   });

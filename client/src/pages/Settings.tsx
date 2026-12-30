@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { changePassword, getBackup } from "../api/auth";
 import { toApiError } from "../api/client";
-import { ProjectsSection, SubjectsSection } from "../components/ManageLists";
+import { ClassesSection, ProjectsSection, SubjectsSection } from "../components/ManageLists";
 import ShortcutList from "../components/ShortcutList";
 import Button from "../components/ui/Button";
 import Field from "../components/ui/Field";
@@ -217,7 +217,7 @@ function BackupSection() {
     <section className={section}>
       <h2 className="text-lg font-semibold">Backup</h2>
       <p className="mb-4 mt-1 max-w-prose text-muted">
-        Download a copy of your tasks, notes, calendar, study time, subjects and projects as a JSON file. Study Planner can't load the file back in yet.
+        Download a copy of your tasks, notes, calendar, classes, exams, study time, subjects and projects as a JSON file. Study Planner can't load the file back in yet.
       </p>
       <Button variant="secondary" disabled={busy} onClick={() => void download()}>
         {busy ? "Preparing…" : "Download a copy"}
@@ -306,6 +306,7 @@ export default function Settings() {
       <div className="mt-6 flex flex-col gap-4">
         <ProfileSection />
         <SubjectsSection />
+        <ClassesSection />
         <ProjectsSection />
         <TimerSection />
         <NotificationsSection />

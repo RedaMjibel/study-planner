@@ -4,7 +4,9 @@ import { add, card, column, day, finger, signUp, titles } from "./helpers";
 test("no page is wider than the screen", async ({ page }) => {
   await signUp(page);
   await add(page, "tasks", { title: "A task with quite a long title that has to wrap on a phone", dueDate: day() });
-  for (const path of ["/", "/tasks", "/board", "/calendar", "/focus", "/notes", "/statistics", "/settings"]) {
+  await add(page, "exams", { title: "Introduction to quantum mechanics final", day: day(3), place: "Main building, hall B", topics: [{ title: "Wave functions and the Schrödinger equation" }] });
+  await add(page, "classes", { title: "Maths lecture", weekdays: [1, 2, 3, 4, 5, 6, 7], start: 540, minutes: 60, from: day(-7), place: "Room 12" });
+  for (const path of ["/", "/tasks", "/board", "/calendar", "/exams", "/focus", "/notes", "/statistics", "/settings"]) {
     await page.goto(path);
     await expect(page.locator("main h1")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);

@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
 import Block from "../models/Block";
+import Exam from "../models/Exam";
+import Lesson from "../models/Lesson";
 import Note from "../models/Note";
 import Session from "../models/Session";
 import Subject from "../models/Subject";
@@ -44,6 +46,8 @@ export const deleteSubject = async (req: Request, res: Response) => {
       blocks: await Block.find(used).select("_id").lean(),
       sessions: await Session.find(used).select("_id").lean(),
       notes: await Note.find(used).select("_id").lean(),
+      lessons: await Lesson.find(used).select("_id").lean(),
+      exams: await Exam.find(used).select("_id").lean(),
     },
   });
 
@@ -52,6 +56,8 @@ export const deleteSubject = async (req: Request, res: Response) => {
   await Task.updateMany(used, clear);
   await Block.updateMany(used, clear);
   await Session.updateMany(used, clear);
+  await Lesson.updateMany(used, clear);
+  await Exam.updateMany(used, clear);
   await Note.updateMany(used, clear, { timestamps: false });
   res.json({ undo });
 };

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { toApiError } from "../api/client";
 import { toDay } from "../lib/dates";
 import { notify } from "../lib/notify";
+import { timeLeft } from "../lib/timer";
 import { readStored, store } from "../lib/storage";
 import type { SessionInput } from "../types/planner";
 import type { User } from "../types/user";
@@ -9,9 +10,12 @@ import { useNoticeStore } from "./noticeStore";
 import { usePlannerStore } from "./plannerStore";
 
 export type Mode = "focus" | "short" | "long";
+/** A stopwatch counts up, and a countdown is one session of any length. */
+export type Kind = "pomodoro" | "stopwatch" | "countdown";
 export type Lengths = Record<Mode, number>;
 
-type Timer = {
+export type Timer = {
+  kind: Kind;
   mode: Mode;
   status: "idle" | "running" | "paused";
   /** Milliseconds: the whole length, and what was left at the last pause. */
@@ -23,6 +27,8 @@ type Timer = {
   taskId: string;
   /** Focus sessions finished in a row, so every fourth break is a long one. */
   rounds: number;
+  /** The length last used for a countdown. */
+  countdownMinutes: number;
 };
 
 type FocusStore = Timer & {
@@ -34,6 +40,8 @@ type FocusStore = Timer & {
   open: (user: User) => void;
   close: () => void;
   setLengths: (lengths: Lengths) => void;
+  setKind: (kind: Kind) => void;
+  setCountdown: (minutes: number) => void;
   setMode: (mode: Mode) => void;
   setTask: (taskId: string) => void;
   start: () => void;
@@ -45,31 +53,28 @@ type FocusStore = Timer & {
 };
 
 const MINUTE = 60_000;
+/** A forgotten stopwatch pauses here, instead of counting a whole night. */
+const STOPWATCH_LIMIT = 12 * 60;
 const FOCUS_DONE = "Focus session finished. Time for a break.";
 const defaults: Lengths = { focus: 25, short: 5, long: 15 };
-const idle = (mode: Mode, lengths: Lengths) => ({
-  mode,
-  status: "idle" as const,
-  total: lengths[mode] * MINUTE,
-  left: lengths[mode] * MINUTE,
-  endsAt: 0,
-  startedAt: 0,
-  key: "",
-});
+const idle = (mode: Mode, lengths: Lengths, kind: Kind = "pomodoro", countdownMinutes = 60) => {
+  const minutes = kind === "stopwatch" ? STOPWATCH_LIMIT : kind === "countdown" ? countdownMinutes : lengths[mode];
+  return { kind, countdownMinutes, mode, status: "idle" as const, total: minutes * MINUTE, left: minutes * MINUTE, endsAt: 0, startedAt: 0, key: "" };
+};
 
 const timerKey = (userId: string) => `study-planner-timer:${userId}`;
 const unsavedKey = (userId: string) => `study-planner-unsaved:${userId}`;
-
-export const timeLeft = (timer: Pick<Timer, "status" | "endsAt" | "left">, now: number) =>
-  timer.status === "running" ? Math.max(0, timer.endsAt - now) : timer.left;
 
 export const useFocusStore = create<FocusStore>((set, get) => {
   // The timer is kept in the browser, so it carries on across pages, reloads and tabs.
   const change = (next: Partial<Timer>) => {
     set(next);
-    const { mode, status, total, left, endsAt, startedAt, key, taskId, rounds, userId } = get();
-    if (userId) store(timerKey(userId), { mode, status, total, left, endsAt, startedAt, key, taskId, rounds } satisfies Timer);
+    const { kind, countdownMinutes, mode, status, total, left, endsAt, startedAt, key, taskId, rounds, userId } = get();
+    if (userId) store(timerKey(userId), { kind, countdownMinutes, mode, status, total, left, endsAt, startedAt, key, taskId, rounds } satisfies Timer);
   };
+
+  /** Ready to start the same kind of timer again. */
+  const again = () => idle(get().mode, get().lengths, get().kind, get().countdownMinutes);
 
   const keepUnsaved = (unsaved: SessionInput[]) => {
     set({ unsaved });
@@ -111,7 +116,7 @@ export const useFocusStore = create<FocusStore>((set, get) => {
       const timer = { ...fresh, ...saved };
       set({
         ...timer,
-        ...(timer.status === "idle" ? idle(timer.mode, lengths) : {}),
+        ...(timer.status === "idle" ? idle(timer.mode, lengths, timer.kind, timer.countdownMinutes) : {}),
         userId: user.id,
         lengths,
         unsaved: readStored<SessionInput[]>(unsavedKey(user.id), []),
@@ -122,8 +127,10 @@ export const useFocusStore = create<FocusStore>((set, get) => {
 
     setLengths: (lengths) => {
       set({ lengths });
-      if (get().status === "idle") change(idle(get().mode, lengths));
+      if (get().status === "idle") change(again());
     },
+    setKind: (kind) => change(idle("focus", get().lengths, kind, get().countdownMinutes)),
+    setCountdown: (minutes) => change(idle("focus", get().lengths, "countdown", minutes)),
     setMode: (mode) => change(idle(mode, get().lengths)),
     setTask: (taskId) => change({ taskId }),
 
@@ -141,20 +148,28 @@ export const useFocusStore = create<FocusStore>((set, get) => {
     pause: () => {
       if (get().status === "running") change({ status: "paused", left: timeLeft(get(), Date.now()) });
     },
-    reset: () => change(idle(get().mode, get().lengths)),
+    reset: () => change(again()),
 
     finishEarly: () => {
       const timer = get();
       const minutes = Math.round((timer.total - timeLeft(timer, Date.now())) / MINUTE);
       if (timer.mode === "focus" && minutes >= 1) record(minutes);
-      change(idle(timer.mode, timer.lengths));
+      change(again());
     },
 
     tick: () => {
-      const { status, endsAt, mode, total, rounds, lengths, key } = get();
+      const { kind, status, endsAt, mode, total, rounds, lengths, key } = get();
       if (status !== "running" || Date.now() < endsAt) return;
 
-      if (mode === "focus") {
+      if (kind === "stopwatch") {
+        change({ status: "paused", left: 0 });
+        useNoticeStore.getState().show("The stopwatch paused after 12 hours. Save the time, or reset it and add what you really studied.", { stay: true });
+      } else if (kind === "countdown") {
+        record(Math.round(total / MINUTE));
+        change(again());
+        notify("Countdown finished", "Your study time is saved.", key);
+        useNoticeStore.getState().show("Countdown finished. Your study time is saved.", { stay: true });
+      } else if (mode === "focus") {
         const done = rounds + 1;
         record(Math.round(total / MINUTE));
         change({ ...idle(done % 4 === 0 ? "long" : "short", lengths), rounds: done });

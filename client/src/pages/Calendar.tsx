@@ -6,8 +6,10 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Icon from "../components/ui/Icon";
 import Segments from "../components/ui/Segments";
-import { addDays, addMonths, clock, dayMonth, duration, fromDay, fullDayMonth, longDate, monthGrid, monthYear, weekOf } from "../lib/dates";
+import { addDays, addMonths, clock, dayMonth, duration, fromDay, fullDayMonth, longDate, monthGrid, monthYear, relativeDay, weekOf } from "../lib/dates";
 import { byDue, dueLabel, dueText, isDone } from "../lib/tasks";
+import { byDay } from "../lib/exams";
+import { happensOn } from "../lib/lessons";
 import { colorStyle } from "../lib/colors";
 import { minuteAt } from "../lib/schedule";
 import { useDrag, type DragPoint } from "../lib/useDrag";
@@ -32,8 +34,8 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PLAN_MINUTES = 60;
 
 export default function Calendar() {
-  const { tasks, blocks, subjects, loadBlocks, addBlock, updateBlock } = usePlannerStore();
-  const { openTask, openBlock } = useUiStore();
+  const { tasks, blocks, lessons, exams, subjects, loadBlocks, addBlock, updateBlock } = usePlannerStore();
+  const { openTask, openBlock, openLesson, openExam } = useUiStore();
   const showNotice = useNoticeStore((s) => s.show);
   const { change } = useTaskActions();
   const today = useToday();
@@ -100,6 +102,8 @@ export default function Calendar() {
   const unplanned = tasks.filter((t) => !isDone(t) && !planned.has(t._id)).sort(byDue);
   const dueInView = view === "month" ? [] : tasks.filter((t) => !isDone(t) && t.dueDate && t.dueDate >= from && t.dueDate <= to).sort(byDue);
 
+  const examsInView = view === "month" ? [] : exams.filter((e) => e.day >= from && e.day <= to).sort(byDay);
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -120,11 +124,30 @@ export default function Calendar() {
           <Button variant="secondary" onClick={() => openBlock({ defaults: { day } })}>
             Add to calendar
           </Button>
+          <Button variant="secondary" onClick={() => openLesson()}>
+            Add a class
+          </Button>
         </div>
       </div>
 
       <div className="mt-5 flex flex-col items-start gap-5 xl:flex-row">
         <section aria-label="Calendar" data-scroll-x className="w-full min-w-0 flex-1 overflow-x-auto rounded-[14px] bg-card p-3 sm:p-4">
+          {examsInView.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-muted">Exams</span>
+              {examsInView.map((exam) => (
+                <button
+                  key={exam._id}
+                  type="button"
+                  onClick={() => openExam({ exam })}
+                  className="min-h-8 max-w-full truncate rounded-md border-[1.5px] border-current px-2.5 text-[13px] font-semibold"
+                  style={colorStyle(subjects.find((s) => s._id === exam.subject))}
+                >
+                  {[exam.title, relativeDay(exam.day, today), exam.time].filter(Boolean).join(", ")}
+                </button>
+              ))}
+            </div>
+          )}
           {dueInView.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-muted">Due</span>
@@ -152,17 +175,17 @@ export default function Calendar() {
                 </div>
               ))}
               {days.map((cell) => {
-                const items = [
-                  ...tasks
-                    .filter((t) => t.dueDate === cell)
-                    .map((task) => ({ id: task._id, label: task.title, name: `${task.title}, due`, subject: task.subject, done: isDone(task), drag: { kind: "due", task } as Dragged, open: () => openTask({ task }) })),
+                const timed = [
+                  ...lessons
+                    .filter((lesson) => happensOn(lesson, cell))
+                    .map((lesson) => ({ id: lesson._id, start: lesson.start, label: `${clock(lesson.start)} ${lesson.title}`, name: `${lesson.title}, ${clock(lesson.start)}`, subject: lesson.subject, done: false, drag: null, open: () => openLesson({ lesson, day: cell }) })),
                   ...blocks
                     .filter((b) => b.day === cell)
-                    .sort((a, b) => a.start - b.start)
                     .map((block) => {
                       const task = tasks.find((t) => t._id === block.task);
                       return {
                         id: block._id,
+                        start: block.start,
                         label: `${clock(block.start)} ${task?.title ?? block.title}`,
                         name: `${task?.title ?? block.title}, ${clock(block.start)}`,
                         subject: task ? task.subject : block.subject,
@@ -171,6 +194,15 @@ export default function Calendar() {
                         open: () => openBlock({ block }),
                       };
                     }),
+                ].sort((a, b) => a.start - b.start);
+                const items = [
+                  ...exams
+                    .filter((e) => e.day === cell)
+                    .map((exam) => ({ id: exam._id, label: `Exam: ${exam.title}`, name: `Exam: ${exam.title}`, subject: exam.subject, done: false, drag: null, open: () => openExam({ exam }) })),
+                  ...tasks
+                    .filter((t) => t.dueDate === cell)
+                    .map((task) => ({ id: task._id, label: task.title, name: `${task.title}, due`, subject: task.subject, done: isDone(task), drag: { kind: "due", task } as Dragged, open: () => openTask({ task }) })),
+                  ...timed,
                 ];
                 const inMonth = cell.slice(0, 7) === day.slice(0, 7);
                 return (
@@ -194,11 +226,11 @@ export default function Calendar() {
                       <button
                         key={item.id}
                         type="button"
-                        {...grab(item.drag)}
+                        {...(item.drag && grab(item.drag))}
                         aria-label={item.name}
                         title={item.name}
                         onClick={item.open}
-                        className={`min-h-6 truncate rounded-[5px] px-1.5 text-left text-xs font-semibold ${item.done ? "line-through opacity-70" : ""}`}
+                        className={`min-h-6 truncate rounded-[5px] px-1.5 text-left text-xs font-semibold ${item.done ? "line-through opacity-70" : ""} ${item.drag ? "" : "border border-current"}`}
                         style={colorStyle(subjects.find((s) => s._id === item.subject))}
                       >
                         {item.label}

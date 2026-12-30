@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { toApiError } from "../api/client";
 import { colorStyle, nextColor } from "../lib/colors";
 import { hours } from "../lib/dates";
+import { lessonTimes } from "../lib/lessons";
+import { useSave } from "../lib/useSave";
 import { usePlannerStore } from "../store/plannerStore";
-import { subjectColors, type Project, type Subject, type SubjectColor } from "../types/planner";
+import { useUiStore } from "../store/uiStore";
+import { subjectColors, type Lesson, type Project, type Subject, type SubjectColor } from "../types/planner";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Dialog from "./ui/Dialog";
@@ -11,49 +13,6 @@ import Field from "./ui/Field";
 
 const colorNames: Record<SubjectColor, string> = { blue: "Blue", orange: "Orange", green: "Green", pink: "Pink", violet: "Violet", teal: "Teal", yellow: "Yellow", gray: "Gray" };
 const section = "scroll-mt-4 rounded-[14px] bg-card p-5 sm:p-6";
-
-/** Saving, errors and the buttons, shared by both forms below. */
-function useSave(onClose: () => void) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [failure, setFailure] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const save = async (e: FormEvent, action: () => Promise<unknown>) => {
-    e.preventDefault();
-    setBusy(true);
-    setErrors({});
-    setFailure("");
-    try {
-      await action();
-      onClose();
-    } catch (error) {
-      const { message, fields } = toApiError(error);
-      setErrors(fields);
-      if (Object.keys(fields).length === 0) setFailure(message);
-      setBusy(false);
-    }
-  };
-
-  const footer = (
-    <>
-      {failure && (
-        <p role="alert" className="text-danger-ink">
-          {failure}
-        </p>
-      )}
-      <div className="mt-2 flex justify-end gap-2.5">
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy}>
-          Save
-        </Button>
-      </div>
-    </>
-  );
-
-  return { errors, save, footer };
-}
 
 function SubjectForm({ subject, onClose }: { subject?: Subject; onClose: () => void }) {
   const { subjects, addSubject, updateSubject } = usePlannerStore();
@@ -171,7 +130,7 @@ export function SubjectsSection() {
       {open?.form === "edit" && <SubjectForm subject={open.item} onClose={close} />}
       {open?.form === "delete" && open.item && (
         <ConfirmDialog title="Delete this subject?" action="Delete subject" cancel="Keep subject" onClose={close} onConfirm={() => deleteSubject((open.item as Subject)._id)}>
-          Your tasks, notes and study time in “{open.item.name}” stay, but without a subject.
+          Your tasks, notes, classes, exams and study time in “{open.item.name}” stay, but without a subject.
         </ConfirmDialog>
       )}
     </section>
@@ -206,6 +165,39 @@ export function ProjectsSection() {
       {open?.form === "delete" && open.item && (
         <ConfirmDialog title="Delete this project?" action="Delete project" cancel="Keep project" onClose={close} onConfirm={() => deleteProject((open.item as Project)._id)}>
           The tasks in “{open.item.name}” stay, but without a project.
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+export function ClassesSection() {
+  const { lessons, deleteLesson } = usePlannerStore();
+  const openLesson = useUiStore((s) => s.openLesson);
+  const [deleting, setDeleting] = useState<Lesson | null>(null);
+  const sorted = [...lessons].sort((a, b) => a.weekdays[0] - b.weekdays[0] || a.start - b.start);
+
+  return (
+    <section id="classes" className={section}>
+      <h2 className="text-lg font-semibold">Classes</h2>
+      {lessons.length === 0 && <p className="mt-1 text-muted">Add your weekly classes once and they show up in every week of the calendar.</p>}
+      <ul className="my-2 divide-y divide-line">
+        {sorted.map((lesson) => (
+          <li key={lesson._id} className="flex items-center justify-between gap-3 py-1.5">
+            <div className="min-w-0">
+              <p className="break-words font-semibold">{lesson.title}</p>
+              <p className="text-sm text-muted">{[lessonTimes(lesson), lesson.place].filter(Boolean).join(", ")}</p>
+            </div>
+            <RowButtons name={lesson.title} onEdit={() => openLesson({ lesson })} onDelete={() => setDeleting(lesson)} />
+          </li>
+        ))}
+      </ul>
+      <Button variant="secondary" onClick={() => openLesson()}>
+        Add a class
+      </Button>
+      {deleting && (
+        <ConfirmDialog title="Delete this class?" action="Delete class" cancel="Keep class" onClose={() => setDeleting(null)} onConfirm={() => deleteLesson(deleting._id)}>
+          “{deleting.title}” will disappear from every week of the calendar.
         </ConfirmDialog>
       )}
     </section>

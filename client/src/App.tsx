@@ -10,6 +10,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const Board = lazy(() => import("./pages/Board"));
 const Calendar = lazy(() => import("./pages/Calendar"));
+const Exams = lazy(() => import("./pages/Exams"));
 const Focus = lazy(() => import("./pages/Focus"));
 const Notes = lazy(() => import("./pages/Notes"));
 const Statistics = lazy(() => import("./pages/Statistics"));
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/board" element={<Board />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/exams" element={<Exams />} />
             <Route path="/focus" element={<Focus />} />
             <Route path="/notes/:id?" element={<Notes />} />
             <Route path="/statistics" element={<Statistics />} />

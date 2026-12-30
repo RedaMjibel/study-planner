@@ -7,6 +7,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
 import { hours, longDate, startOfWeek, addDays, weekday, weekOf } from "../lib/dates";
+import { byDay, countdown, daysUntil, examWhen, knownTopics, nextTopic } from "../lib/exams";
 import { minutesBetween, minutesOn, streaks } from "../lib/stats";
 import { byDue, doneSubtasks, dueText, finishedDay, isDone, isOverdue } from "../lib/tasks";
 import { useTaskActions } from "../lib/useTaskActions";
@@ -23,7 +24,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 export default function Dashboard() {
   const name = useAuthStore((s) => s.user?.name.split(" ")[0]);
-  const { tasks, subjects, totals } = usePlannerStore();
+  const { tasks, subjects, exams, totals } = usePlannerStore();
   const openTask = useUiStore((s) => s.openTask);
   const { toggle } = useTaskActions();
   const now = useNow();
@@ -52,6 +53,10 @@ export default function Dashboard() {
     })
     .filter((s) => s.total > 0);
 
+  const comingExams = exams.filter((e) => e.day >= today).sort(byDay);
+  const exam = comingExams[0];
+  const studyNext = exam && nextTopic(exam);
+
   const summary =
     tasks.length === 0
       ? "Add your first task to get started."
@@ -71,6 +76,31 @@ export default function Dashboard() {
             Start a focus session
           </Link>
         </div>
+
+        {exam && (
+          <section className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] bg-card p-5">
+            <p className="w-20 shrink-0 text-center text-accent">
+              {daysUntil(exam.day, today) > 1 ? (
+                <>
+                  <span className="block text-[40px] font-bold leading-none">{daysUntil(exam.day, today)}</span>
+                  <span className="text-sm font-semibold">days to go</span>
+                </>
+              ) : (
+                <span className="text-lg font-bold">{countdown(exam, today)}</span>
+              )}
+            </p>
+            <div className="min-w-0 flex-1 basis-56">
+              <h2 className="break-words text-lg font-semibold leading-snug">{exam.title}</h2>
+              <p className="text-sm text-muted">{examWhen(exam)}</p>
+              {exam.topics.length > 0 && (
+                <p className="mt-1.5 break-words">{studyNext ? `Next to study: ${studyNext.title}. ${knownTopics(exam)} of ${plural(exam.topics.length, "chapter")} known.` : "You know every chapter."}</p>
+              )}
+            </div>
+            <Link to="/exams" className={linkStyle}>
+              {comingExams.length > 1 ? `See all ${comingExams.length} exams` : "Open exams"}
+            </Link>
+          </section>
+        )}
 
         <section>
           <h2 className="mb-3 text-lg font-semibold">Due soon</h2>

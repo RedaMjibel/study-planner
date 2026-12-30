@@ -9,7 +9,7 @@ import Popover from "./ui/Popover";
 type Result = { id: string; title: string; kind: string; open: () => void };
 
 export default function SearchBox() {
-  const { tasks, notes, projects } = usePlannerStore();
+  const { tasks, notes, projects, exams } = usePlannerStore();
   const openTask = useUiStore((s) => s.openTask);
   const setFilters = useFilterStore((s) => s.setFilters);
   const navigate = useNavigate();
@@ -34,6 +34,10 @@ export default function SearchBox() {
           .filter((n) => matches(n.title, n.body, ...n.resources.map((r) => r.title)))
           .slice(0, 4)
           .map((n) => ({ id: n._id, title: n.title, kind: "Note", open: () => navigate(`/notes/${n._id}`) })),
+        ...exams
+          .filter((e) => matches(e.title, ...e.topics.map((t) => t.title)))
+          .slice(0, 3)
+          .map((e) => ({ id: e._id, title: e.title, kind: "Exam", open: () => navigate("/exams") })),
         ...projects
           .filter((p) => matches(p.name, p.category))
           .slice(0, 3)
@@ -62,8 +66,8 @@ export default function SearchBox() {
         <input
           id="search"
           type="search"
-          aria-label="Search tasks, notes and projects"
-          placeholder="Search tasks, notes, projects"
+          aria-label="Search tasks, notes, exams and projects"
+          placeholder="Search your planner"
           value={text}
           onChange={(e) => {
             setText(e.target.value);

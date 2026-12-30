@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 const { ObjectId, Mixed } = mongoose.Schema.Types;
 
-export const TRASH_KINDS = ["task", "subject", "project", "block", "note", "session"] as const;
+export const TRASH_KINDS = ["task", "subject", "project", "block", "note", "session", "class", "exam"] as const;
 
 /** What was deleted, kept for a day so it can be undone. MongoDB removes it after that. */
 const TrashSchema = new mongoose.Schema(
@@ -18,6 +18,8 @@ const TrashSchema = new mongoose.Schema(
       blocks: [ObjectId],
       sessions: [ObjectId],
       notes: [ObjectId],
+      lessons: [ObjectId],
+      exams: [ObjectId],
     },
     createdAt: { type: Date, default: Date.now, expires: 60 * 60 * 24 },
   },

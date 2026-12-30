@@ -7,11 +7,12 @@ Plan, do and review your studying in one place. React, TypeScript, Zustand and T
 - **Dashboard:** what's due, today's tasks, study time, streak and schedule
 - **Tasks:** due dates, subtasks, subjects, projects, tags, reminders, repeats, search and filters
 - **Board:** drag tasks between To do, In progress and Done
-- **Calendar:** plan by day, week or month, and drag tasks onto it
-- **Focus:** a Pomodoro timer, logged study time, weekly goals and streaks
+- **Calendar:** plan by day, week or month, drag tasks onto it, and add classes that repeat every week or two
+- **Exams:** a countdown, the chapters to study and how ready you are
+- **Focus:** a Pomodoro timer, a stopwatch and a countdown, logged study time, weekly goals and streaks
 - **Notes:** notes with links to learning resources
 - **Statistics:** study time, finished tasks and progress, week by week
-- **Settings:** profile, subjects and goals, projects, timer lengths, notifications, theme, keyboard shortcuts, password and a backup to download
+- **Settings:** profile, subjects and goals, classes, projects, timer lengths, notifications, theme, keyboard shortcuts, password and a backup to download
 
 ## Run it on your computer
 
@@ -49,7 +50,8 @@ The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SEC
 - Press `?` to see the keyboard shortcuts. Settings can turn them off.
 - Finishing a repeating task adds the next one. Reopening it takes that one away again.
 - Reminders show while the app is open in a browser tab. There are no emails.
-- The focus timer keeps going across pages and reloads.
+- The focus timer keeps going across pages and reloads. A forgotten stopwatch pauses after 12 hours.
+- To leave out one class, such as on a holiday, click it in the calendar and skip that day.
 
 ## Checks
 

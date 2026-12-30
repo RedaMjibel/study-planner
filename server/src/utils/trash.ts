@@ -1,5 +1,7 @@
 import type { HydratedDocument, Types } from "mongoose";
 import Block from "../models/Block";
+import Exam from "../models/Exam";
+import Lesson from "../models/Lesson";
 import Note from "../models/Note";
 import Project from "../models/Project";
 import Session from "../models/Session";
@@ -10,7 +12,7 @@ import { HttpError } from "./httpError";
 import { duplicateName } from "./owned";
 
 type Kind = (typeof TRASH_KINDS)[number];
-type Links = Partial<Record<"tasks" | "blocks" | "sessions" | "notes", { _id: Types.ObjectId }[]>>;
+type Links = Partial<Record<"tasks" | "blocks" | "sessions" | "notes" | "lessons" | "exams", { _id: Types.ObjectId }[]>>;
 type Item = Record<string, unknown> & { _id: Types.ObjectId };
 
 /** Keeps a copy before something is deleted. Answers with the id that undoes it. */
@@ -30,6 +32,8 @@ const restore = async (kind: Kind, item: Item) => {
   if (kind === "subject") return new Subject(item).save();
   if (kind === "project") return new Project(item).save();
   if (kind === "block") return new Block(item).save();
+  if (kind === "class") return new Lesson(item).save();
+  if (kind === "exam") return new Exam(item).save();
   if (kind === "session") return new Session(item).save();
   // Keeps the day it was last edited.
   return new Note(item).save({ timestamps: false });
@@ -56,12 +60,14 @@ export const undoDelete = async (owner: Types.ObjectId, id: string) => {
   for (const block of copy.blocks) await new Block(await relink(block as Item)).save();
 
   // Only what is still unlinked, in case it was given something else meanwhile.
-  const { tasks = [], blocks = [], sessions = [], notes = [] } = copy.links ?? {};
+  const { tasks = [], blocks = [], sessions = [], notes = [], lessons = [], exams = [] } = copy.links ?? {};
   const linkTo = (ids: Types.ObjectId[], field: string) => [{ _id: { $in: ids }, owner, [field]: null }, { $set: { [field]: item._id } }] as const;
   const field = copy.kind;
   if (tasks.length) await Task.updateMany(...linkTo(tasks, field));
   if (blocks.length) await Block.updateMany(...linkTo(blocks, field));
   if (sessions.length) await Session.updateMany(...linkTo(sessions, field));
+  if (lessons.length) await Lesson.updateMany(...linkTo(lessons, field));
+  if (exams.length) await Exam.updateMany(...linkTo(exams, field));
   if (notes.length) await Note.updateMany(...linkTo(notes, field), { timestamps: false });
 
   await Trash.deleteOne({ _id: copy._id });

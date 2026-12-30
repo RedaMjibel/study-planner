@@ -3,6 +3,7 @@ const paths = {
   tasks: "M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M12 19h8M5 19h1",
   board: "M4 4h4.5v16H4zM10 4h4.5v10H10zM16 4h4v13h-4z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  exams: "M12 4.5L2.5 9.5l9.5 5 9.5-5zM6.5 12v4.5c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8V12M21.5 9.5v5.5",
   focus: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M9 2h6",
   notes: "M6 3h9l4 4v14H6zM9 11h7M9 15h7",
   statistics: "M4 20h16M7 20v-7M12 20V6M17 20v-10",

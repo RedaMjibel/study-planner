@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { notify } from "../lib/notify";
 import { currentReminders } from "../lib/reminders";
 import { readStored, store } from "../lib/storage";
@@ -11,7 +12,8 @@ import Popover from "./ui/Popover";
 
 export default function NotificationBell() {
   const userId = useAuthStore((s) => s.user?.id ?? "");
-  const tasks = usePlannerStore((s) => s.tasks);
+  const { tasks, exams } = usePlannerStore();
+  const navigate = useNavigate();
   const openTask = useUiStore((s) => s.openTask);
   const now = useNow();
   const seenKey = `study-planner-seen:${userId}`;
@@ -21,7 +23,7 @@ export default function NotificationBell() {
   const [seen, setSeen] = useState(() => readStored<string[]>(seenKey, []));
   const button = useRef<HTMLButtonElement>(null);
 
-  const items = useMemo(() => currentReminders(tasks, now), [tasks, now]);
+  const items = useMemo(() => currentReminders(tasks, exams, now), [tasks, exams, now]);
   const unread = items.filter((item) => !seen.includes(item.id)).length;
 
   // Browser notifications, once for each reminder.
@@ -29,8 +31,8 @@ export default function NotificationBell() {
     const sent = readStored<string[]>(sentKey, []);
     const fresh = items.filter((item) => !sent.includes(item.id));
     if (fresh.length === 0) return;
-    if (fresh.length > 3) notify("Study Planner", `${fresh.length} tasks need your attention.`, "study-planner-many");
-    else fresh.forEach((item) => notify(item.task.title, item.text, item.id));
+    if (fresh.length > 3) notify("Study Planner", `${fresh.length} things need your attention.`, "study-planner-many");
+    else fresh.forEach((item) => notify(item.title, item.text, item.id));
     // Only current ones are kept, so the list can't grow forever.
     store(sentKey, items.map((item) => item.id));
   }, [items, sentKey]);
@@ -74,12 +76,13 @@ export default function NotificationBell() {
                     type="button"
                     onClick={() => {
                       setOpen(false);
-                      openTask({ task: item.task });
+                      if (item.task) openTask({ task: item.task });
+                      else navigate("/exams");
                     }}
                     className="w-full rounded-lg px-3 py-2 text-left hover:bg-page"
                   >
-                    <span className="block break-words font-semibold">{item.task.title}</span>
-                    <span className={`block text-sm ${item.at === 0 ? "text-danger-ink" : "text-muted"}`}>{item.text}</span>
+                    <span className="block break-words font-semibold">{item.title}</span>
+                    <span className={`block text-sm ${item.late ? "text-danger-ink" : "text-muted"}`}>{item.text}</span>
                   </button>
                 </li>
               ))}

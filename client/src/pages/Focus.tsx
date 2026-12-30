@@ -8,13 +8,20 @@ import Field from "../components/ui/Field";
 import Icon from "../components/ui/Icon";
 import ProgressBar from "../components/ui/ProgressBar";
 import Segments from "../components/ui/Segments";
+import { timeLeft, timerText } from "../lib/timer";
 import { addDays, clock, duration, hours, startOfWeek } from "../lib/dates";
 import { minutesBetween, minutesOn, streaks } from "../lib/stats";
 import { byDue, isDone } from "../lib/tasks";
 import { useToday } from "../store/clockStore";
-import { timeLeft, useFocusStore, type Mode } from "../store/focusStore";
+import { useFocusStore, type Kind, type Mode } from "../store/focusStore";
 import { useNoticeStore } from "../store/noticeStore";
 import { usePlannerStore } from "../store/plannerStore";
+
+const kinds: { value: Kind; label: string }[] = [
+  { value: "pomodoro", label: "Pomodoro" },
+  { value: "stopwatch", label: "Stopwatch" },
+  { value: "countdown", label: "Countdown" },
+];
 
 const modes: { value: Mode; label: string }[] = [
   { value: "focus", label: "Focus" },
@@ -23,6 +30,35 @@ const modes: { value: Mode; label: string }[] = [
 ];
 
 const RING = 2 * Math.PI * 136;
+
+const HOUR = 60 * 60_000;
+
+function CountdownLength() {
+  const { countdownMinutes, setCountdown } = useFocusStore();
+  const [text, setText] = useState(String(countdownMinutes));
+  const valid = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 600;
+
+  return (
+    <div className="w-40">
+      <Field label="Minutes" error={valid(text) ? undefined : "Use 1 to 600"}>
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={600}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (valid(e.target.value)) setCountdown(Number(e.target.value));
+            }}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}
 
 function Timer() {
   const timer = useFocusStore();
@@ -37,26 +73,29 @@ function Timer() {
     return () => window.clearInterval(id);
   }, [timer.status]);
 
-  // `now` can be older than the moment the timer started.
   const left = Math.min(timer.total, timeLeft(timer, now));
-  const seconds = Math.ceil(left / 1000);
-  const text = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  const text = timerText(timer, now);
+  // The ring empties as time runs out. On a stopwatch it fills once an hour.
+  const ring = timer.kind === "stopwatch" ? ((timer.total - left) % HOUR) / HOUR : left / timer.total;
+  const caption = timer.mode !== "focus" ? "Take a breather" : `Session ${sessions + 1} today`;
   const canFinish = timer.mode === "focus" && timer.status !== "idle" && timer.total - left >= 60_000;
   const choices = tasks.filter((t) => !isDone(t) || t._id === timer.taskId).sort(byDue);
 
   return (
     <section aria-label="Timer" className="flex flex-col items-center gap-5 rounded-[14px] bg-card px-5 py-7">
-      <Segments label="Timer" options={modes} value={timer.mode} onChange={timer.setMode} className="bg-page" />
+      <Segments label="Kind of timer" options={kinds} value={timer.kind} onChange={timer.setKind} disabled={timer.status !== "idle"} className="bg-page" />
+      {timer.kind === "pomodoro" && <Segments label="Timer" options={modes} value={timer.mode} onChange={timer.setMode} className="bg-page" />}
+      {timer.kind === "countdown" && timer.status === "idle" && <CountdownLength />}
       <div className="relative h-[270px] w-[270px] sm:h-[300px] sm:w-[300px]">
         <svg aria-hidden="true" viewBox="0 0 300 300" className="h-full w-full -rotate-90">
           <circle cx="150" cy="150" r="136" fill="none" stroke="var(--soft)" strokeWidth="16" />
-          {left > 0 && <circle cx="150" cy="150" r="136" fill="none" stroke="var(--accent)" strokeWidth="16" strokeLinecap="round" strokeDasharray={`${(RING * left) / timer.total} ${RING}`} />}
+          {ring > 0 && <circle cx="150" cy="150" r="136" fill="none" stroke="var(--accent)" strokeWidth="16" strokeLinecap="round" strokeDasharray={`${RING * ring} ${RING}`} />}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span role="timer" className="text-[64px] font-bold leading-none tabular-nums sm:text-[72px]">
+          <span role="timer" className={`font-bold leading-none tabular-nums ${text.length > 5 ? "text-[50px] sm:text-[56px]" : "text-[64px] sm:text-[72px]"}`}>
             {text}
           </span>
-          <span className="mt-2 text-muted">{timer.mode === "focus" ? `Session ${sessions + 1} today` : "Take a breather"}</span>
+          <span className="mt-2 text-muted">{caption}</span>
         </div>
       </div>
       <div className="w-full max-w-[380px]">
@@ -74,7 +113,7 @@ function Timer() {
         </Field>
       </div>
       <div className="flex flex-wrap justify-center gap-2.5">
-        <Button className="min-w-[150px]" onClick={timer.status === "running" ? timer.pause : timer.start}>
+        <Button className="min-w-[150px]" disabled={timer.status === "paused" && left === 0} onClick={timer.status === "running" ? timer.pause : timer.start}>
           {timer.status === "running" ? "Pause" : timer.status === "paused" ? "Resume" : "Start"}
         </Button>
         {canFinish && (

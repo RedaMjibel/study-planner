@@ -43,3 +43,33 @@ export type Note = {
   updatedAt: string;
 };
 export type NoteInput = Partial<Omit<Note, "_id" | "updatedAt">>;
+
+/** A class that repeats every week or every two weeks. Weekday 1 is Monday. */
+export type Lesson = {
+  _id: string;
+  title: string;
+  subject: string | null;
+  place: string;
+  teacher: string;
+  weekdays: number[];
+  start: number;
+  minutes: number;
+  everyWeeks: 1 | 2;
+  from: string;
+  until: string | null;
+  skipped: string[];
+};
+export type LessonInput = Omit<Lesson, "_id">;
+
+export type TopicLevel = "to-learn" | "learning" | "known";
+export type Topic = { _id?: string; title: string; level: TopicLevel };
+export type Exam = {
+  _id: string;
+  title: string;
+  subject: string | null;
+  day: string;
+  time: string | null;
+  place: string;
+  topics: Topic[];
+};
+export type ExamInput = Partial<Omit<Exam, "_id">>;

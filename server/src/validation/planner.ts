@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { TOPIC_LEVELS } from "../models/Exam";
 import { SUBJECT_COLORS } from "../models/Subject";
-import { day, id, title } from "./common";
+import { day, id, time, title } from "./common";
 
 const name = z.string("Add a name").trim().min(1, "Add a name").max(60, "Use 60 characters or fewer");
 
@@ -26,6 +27,39 @@ export const blockSchema = z
     subject: id.nullable().default(null),
   })
   .refine((b) => b.start + b.minutes <= 1440, { path: ["minutes"], message: "This runs past midnight" });
+
+const place = z.string().trim().max(100, "Use 100 characters or fewer");
+
+export const lessonSchema = z
+  .object({
+    title,
+    subject: id.nullable().default(null),
+    place: place.default(""),
+    teacher: place.default(""),
+    weekdays: z
+      .array(z.number().int().min(1).max(7))
+      .min(1, "Pick at least one day")
+      .transform((days) => [...new Set(days)].sort()),
+    start: z.number().int().min(0).max(1435),
+    minutes: z.number("Use a number of minutes").int().min(5, "Use at least 5 minutes").max(1440),
+    everyWeeks: z.union([z.literal(1), z.literal(2)]).default(1),
+    from: day,
+    until: day.nullable().default(null),
+    skipped: z.array(day).max(400).default([]),
+  })
+  .refine((l) => l.start + l.minutes <= 1440, { path: ["minutes"], message: "This runs past midnight" })
+  .refine((l) => !l.until || l.until >= l.from, { path: ["until"], message: "Pick a day after the first one" });
+
+const examFields = {
+  title,
+  subject: id.nullable(),
+  day,
+  time: time.nullable(),
+  place,
+  topics: z.array(z.object({ _id: id.optional(), title, level: z.enum(TOPIC_LEVELS).default("to-learn") })).max(100, "Use 100 chapters or fewer"),
+};
+export const createExamSchema = z.object(examFields).partial().extend({ title, day });
+export const updateExamSchema = z.object(examFields).partial();
 
 export const sessionSchema = z.object({
   // Made by the browser, so saving the same session twice keeps only one.

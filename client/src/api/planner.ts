@@ -2,6 +2,10 @@ import type {
   Block,
   BlockInput,
   DayTotal,
+  Exam,
+  ExamInput,
+  Lesson,
+  LessonInput,
   Note,
   NoteInput,
   Project,
@@ -23,6 +27,8 @@ const collection = <Item, Input>(path: string) => ({
 export const subjectsApi = collection<Subject, SubjectInput>("/subjects");
 export const projectsApi = collection<Project, ProjectInput>("/projects");
 export const notesApi = collection<Note, NoteInput>("/notes");
+export const lessonsApi = collection<Lesson, LessonInput>("/classes");
+export const examsApi = collection<Exam, ExamInput>("/exams");
 export const blocksApi = {
   ...collection<Block, BlockInput>("/blocks"),
   between: async (from: string, to: string) => (await http.get<Block[]>("/blocks", { params: { from, to } })).data,

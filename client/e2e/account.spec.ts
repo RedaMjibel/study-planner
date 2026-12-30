@@ -28,7 +28,7 @@ test("every page opens without errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signUp(page);
-  for (const [path, heading] of [["/", /^Good /], ["/tasks", "Tasks"], ["/board", "Board"], ["/calendar", / to /], ["/focus", "Focus"], ["/notes", "Notes and resources"], ["/statistics", "Statistics"], ["/settings", "Settings"]] as const) {
+  for (const [path, heading] of [["/", /^Good /], ["/tasks", "Tasks"], ["/board", "Board"], ["/calendar", / to /], ["/exams", "Exams"], ["/focus", "Focus"], ["/notes", "Notes and resources"], ["/statistics", "Statistics"], ["/settings", "Settings"]] as const) {
     await page.goto(path);
     await expect(page.locator("main").getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
@@ -55,11 +55,11 @@ test("keyboard shortcuts work, except while typing or when turned off", async ({
   await page.keyboard.press("3");
   await expect(page).toHaveURL(/\/board$/);
   await page.keyboard.press("/");
-  await expect(page.getByLabel("Search tasks, notes and projects")).toBeFocused();
+  await expect(page.getByLabel("Search tasks, notes, exams and projects")).toBeFocused();
   await page.keyboard.type("n3");
-  await expect(page.getByLabel("Search tasks, notes and projects")).toHaveValue("n3");
+  await expect(page.getByLabel("Search tasks, notes, exams and projects")).toHaveValue("n3");
   await expect(page).toHaveURL(/\/board$/);
-  await page.getByLabel("Search tasks, notes and projects").fill("");
+  await page.getByLabel("Search tasks, notes, exams and projects").fill("");
   await page.getByRole("heading", { name: "Board" }).click();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
