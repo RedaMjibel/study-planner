@@ -5,6 +5,8 @@ import { weekdayNames, weekdayNumber } from "../lib/lessons";
 import { useSave } from "../lib/useSave";
 import { useToday } from "../store/clockStore";
 import { useNoticeStore } from "../store/noticeStore";
+import { nextColor } from "../lib/colors";
+import PickOrAdd from "./PickOrAdd";
 import { usePlannerStore } from "../store/plannerStore";
 import type { Lesson, LessonInput } from "../types/planner";
 import Button from "./ui/Button";
@@ -15,7 +17,7 @@ import Icon from "./ui/Icon";
 
 /** Adds a repeating class or changes it. `day` is the one that was clicked in the calendar. */
 export default function LessonForm({ lesson, day, onClose }: { lesson?: Lesson; day?: string; onClose: () => void }) {
-  const { subjects, addLesson, updateLesson, deleteLesson, skipLesson } = usePlannerStore();
+  const { subjects, addSubject, addLesson, updateLesson, deleteLesson, skipLesson } = usePlannerStore();
   const showNotice = useNoticeStore((s) => s.show);
   const today = useToday();
 
@@ -94,18 +96,7 @@ export default function LessonForm({ lesson, day, onClose }: { lesson?: Lesson; 
           <Field label="Title" error={errors.title}>
             {(control) => <input {...control} autoFocus={!lesson} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Maths lecture" />}
           </Field>
-          <Field label="Subject" error={errors.subject}>
-            {(control) => (
-              <select {...control} value={subject} onChange={(e) => setSubject(e.target.value)}>
-                <option value="">None</option>
-                {subjects.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <PickOrAdd label="Subject" value={subject} options={subjects} error={errors.subject} onChange={setSubject} onAdd={(name) => addSubject({ name, color: nextColor(subjects) })} />
         </div>
         <fieldset>
           <legend className="mb-1.5 font-semibold">Days</legend>

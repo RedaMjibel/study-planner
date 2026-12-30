@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useSave } from "../lib/useSave";
+import { nextColor } from "../lib/colors";
+import PickOrAdd from "./PickOrAdd";
 import { usePlannerStore } from "../store/plannerStore";
 import type { Exam, Topic } from "../types/planner";
 import Button from "./ui/Button";
@@ -9,7 +11,7 @@ import Field from "./ui/Field";
 import Icon from "./ui/Icon";
 
 export default function ExamForm({ exam, onClose }: { exam?: Exam; onClose: () => void }) {
-  const { subjects, addExam, updateExam, deleteExam } = usePlannerStore();
+  const { subjects, addSubject, addExam, updateExam, deleteExam } = usePlannerStore();
   const [title, setTitle] = useState(exam?.title ?? "");
   const [subject, setSubject] = useState(exam?.subject ?? "");
   const [day, setDay] = useState(exam?.day ?? "");
@@ -50,18 +52,7 @@ export default function ExamForm({ exam, onClose }: { exam?: Exam; onClose: () =
           <Field label="Title" error={errors.title}>
             {(control) => <input {...control} autoFocus={!exam} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Maths final" />}
           </Field>
-          <Field label="Subject" error={errors.subject}>
-            {(control) => (
-              <select {...control} value={subject} onChange={(e) => setSubject(e.target.value)}>
-                <option value="">None</option>
-                {subjects.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <PickOrAdd label="Subject" value={subject} options={subjects} error={errors.subject} onChange={setSubject} onAdd={(name) => addSubject({ name, color: nextColor(subjects) })} />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Day" error={errors.day && "Pick a day"}>

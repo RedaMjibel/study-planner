@@ -55,6 +55,10 @@ test("count down to an exam and mark chapters", async ({ page }) => {
   await page.getByRole("button", { name: "Add an exam" }).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Title").fill("Maths final");
+  await form.getByLabel("Subject").selectOption({ label: "Add a new subject…" });
+  await form.getByLabel("New subject").fill("Maths");
+  await form.getByRole("button", { name: "Add subject" }).click();
+  await expect(form.getByLabel("Subject").locator("option:checked")).toHaveText("Maths");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByText("Pick a day")).toBeVisible();
   await form.getByLabel("Day").fill(day(12));
