@@ -12,7 +12,10 @@ test("add, finish and delete a task, then undo", async ({ page }) => {
   await form.getByRole("button", { name: "Create task" }).click();
   await expect(form).toHaveCount(0);
 
+  // Wait for the save, or the reload can cut it off.
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/api/tasks/"));
   await page.getByLabel("Mark Chemistry quiz as done").check();
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await page.getByRole("button", { name: "Edit Chemistry quiz" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
