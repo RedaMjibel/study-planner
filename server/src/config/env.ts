@@ -5,9 +5,9 @@ dotenv.config({ quiet: true });
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  MONGO_URI: z.string().min(1),
-  PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_ORIGIN: z.string().min(1).default("http://localhost:5173"),
+  MONGO_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  CLIENT_ORIGIN: z.url("must be an address such as http://localhost:5173").default("http://localhost:5173"),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
 });
 

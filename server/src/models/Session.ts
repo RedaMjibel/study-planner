@@ -14,7 +14,8 @@ const SessionSchema = new mongoose.Schema({
   subject: { type: ObjectId, ref: "Subject", default: null },
 });
 
-SessionSchema.index({ owner: 1, day: 1 });
+// Holds all that the totals need, so they are added up without opening the sessions.
+SessionSchema.index({ owner: 1, day: 1, subject: 1, minutes: 1 });
 SessionSchema.index({ owner: 1, key: 1 }, { unique: true });
 
 export default mongoose.model("Session", SessionSchema);

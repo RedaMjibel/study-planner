@@ -100,7 +100,8 @@ test("the bell warns about an exam today", async ({ page }) => {
 
 test("the stopwatch counts up, survives a reload and saves the time", async ({ page }) => {
   await signUp(page);
-  await page.clock.install();
+  // Early enough that skipping 14 hours below stays within the day.
+  await page.clock.install({ time: new Date(`${day()}T08:00`) });
   await page.goto("/focus");
   await page.getByRole("button", { name: "Stopwatch" }).click();
   await expect(page.getByRole("timer")).toHaveText("00:00");
@@ -126,7 +127,7 @@ test("the stopwatch counts up, survives a reload and saves the time", async ({ p
 
 test("a countdown of any length saves itself and starts no break", async ({ page }) => {
   await signUp(page);
-  await page.clock.install();
+  await page.clock.install({ time: new Date(`${day()}T08:00`) });
   await page.goto("/focus");
   await page.getByRole("button", { name: "Countdown" }).click();
   await page.getByLabel("Minutes").fill("0");

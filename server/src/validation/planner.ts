@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TOPIC_LEVELS } from "../models/Exam";
 import { SUBJECT_COLORS } from "../models/Subject";
-import { day, id, time, title } from "./common";
+import { day, id, time, title, uniqueIds } from "./common";
 
 const name = z.string("Add a name").trim().min(1, "Add a name").max(60, "Use 60 characters or fewer");
 
@@ -56,7 +56,7 @@ const examFields = {
   day,
   time: time.nullable(),
   place,
-  topics: z.array(z.object({ _id: id.optional(), title, level: z.enum(TOPIC_LEVELS).default("to-learn") })).max(100, "Use 100 chapters or fewer"),
+  topics: z.array(z.object({ _id: id.optional(), title, level: z.enum(TOPIC_LEVELS).default("to-learn") })).max(100, "Use 100 chapters or fewer").refine(uniqueIds, "The same chapter is listed twice"),
 };
 export const createExamSchema = z.object(examFields).partial().extend({ title, day });
 export const updateExamSchema = z.object(examFields).partial();

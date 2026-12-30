@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { day, id, time, title } from "./common";
+import { day, id, time, title, uniqueIds } from "./common";
 
 const fields = {
   title,
@@ -14,7 +14,8 @@ const fields = {
   project: id.nullable(),
   subtasks: z
     .array(z.object({ _id: id.optional(), title, done: z.boolean().default(false) }))
-    .max(100, "Use 100 subtasks or fewer"),
+    .max(100, "Use 100 subtasks or fewer")
+    .refine(uniqueIds, "The same subtask is listed twice"),
   dueDate: day.nullable(),
   dueTime: time.nullable(),
   repeat: z.enum(["none", "daily", "weekly", "monthly"]),

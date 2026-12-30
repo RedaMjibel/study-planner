@@ -14,7 +14,8 @@ export const getSessions = async (req: Request, res: Response) => {
 
 /** Minutes per day and subject since the start, for goals, streaks and charts. */
 export const getSummary = async (_req: Request, res: Response) => {
-  const sessions = await Session.find({ owner: res.locals.user._id }).select("day subject minutes").sort({ day: 1 }).lean();
+  // Without the _id, everything asked for is in the index. Adding up here measured faster than $group.
+  const sessions = await Session.find({ owner: res.locals.user._id }).select("-_id day subject minutes").sort({ day: 1, subject: 1 }).lean();
   const totals = new Map<string, { day: string; subject: string | null; minutes: number }>();
   for (const s of sessions) {
     const subject = s.subject ? String(s.subject) : null;

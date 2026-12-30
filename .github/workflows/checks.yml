@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
 
   client:
     runs-on: ubuntu-latest
@@ -55,6 +55,7 @@ jobs:
       - run: npm ci
         working-directory: server
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

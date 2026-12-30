@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./messages";
 
 const name = z.string("Enter your name").trim().min(1, "Enter your name").max(80, "Use 80 characters or fewer");
 const email = z

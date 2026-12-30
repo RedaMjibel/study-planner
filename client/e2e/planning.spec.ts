@@ -126,7 +126,7 @@ test("the focus timer runs, saves the session and notifies", async ({ page }) =>
   });
   await signUp(page);
   await add(page, "tasks", { title: "Lab report" });
-  await page.clock.install();
+  await page.clock.install({ time: new Date(`${day()}T08:00`) });
   await page.goto("/settings");
   await page.getByLabel("Show browser notifications on this device").check();
 

@@ -14,6 +14,6 @@ const BlockSchema = new mongoose.Schema({
   subject: { type: ObjectId, ref: "Subject", default: null },
 });
 
-BlockSchema.index({ owner: 1, day: 1 });
+BlockSchema.index({ owner: 1, day: 1, start: 1 });
 
 export default mongoose.model("Block", BlockSchema);

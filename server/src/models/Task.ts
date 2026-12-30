@@ -3,7 +3,7 @@ import mongoose, { type HydratedDocument, type InferSchemaType } from "mongoose"
 const { ObjectId } = mongoose.Schema.Types;
 
 const TaskSchema = new mongoose.Schema({
-  owner: { type: ObjectId, ref: "User", required: true, index: true },
+  owner: { type: ObjectId, ref: "User", required: true },
 
   title: { type: String, required: true, trim: true },
   description: String,
@@ -36,6 +36,9 @@ const TaskSchema = new mongoose.Schema({
   completedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
 });
+
+// Finds one account's tasks, already in board order.
+TaskSchema.index({ owner: 1, order: 1 });
 
 export type TaskDocument = HydratedDocument<InferSchemaType<typeof TaskSchema>>;
 

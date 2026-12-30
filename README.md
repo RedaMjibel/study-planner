@@ -38,6 +38,19 @@ Then open http://localhost:5173.
 
 The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SECRET`. That file stays on your computer and is not committed. `server/.env.example` lists the settings.
 
+## API documentation
+
+With the server running, open http://localhost:5000/api/docs. It lists every address of the API, what to send and what comes back, and you can try each one there. Trying something out changes your real data.
+
+The page is made from the same rules that check each request (`server/src/validation`), and a test compares it with the real routes and answers. `/api/docs/openapi.json` has the same as a file. Neither is available when `NODE_ENV` is `production`.
+
+## How the server handles problems
+
+- Every error is `{ message, fields? }`, with a message that can be shown to the user. They are all made in `server/src/middleware/errors.ts`.
+- Errors in the server itself also have a `requestId`. The same number is in the server's log, next to the cause.
+- Without the database, the API answers 503 at once and recovers by itself. `/api/health` tells if both are up.
+- The server builds its database indexes when it starts, and removes the ones that older versions made and no longer need.
+
 ## Accounts
 
 - The first account registered receives any tasks created before accounts existed.
@@ -58,11 +71,13 @@ The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SEC
 | Where | Command | What it does |
 | --- | --- | --- |
 | `server` | `npm test` | API tests, in a separate `study-planner-test` database |
+| `server` | `npm run test:coverage` | The same, and shows which code the tests reach. Fails below 90% of lines |
 | `server` | `npm run typecheck` | Type checks |
+| `client` | `npm test` | Tests for dates, reminders, classes, exams, streaks and timers |
 | `client` | `npm run build` | Type checks and builds |
 | `client` | `npm run lint` | ESLint |
 | `client` | `npm run test:browser` | Uses the app in a real browser, in a separate `study-planner-browser-test` database |
 
-Both kinds of tests need MongoDB running. Before the first browser test, run `npx playwright install chromium` in `client`.
+The `server` tests and the browser tests need MongoDB running. Before the first browser test, run `npx playwright install chromium` in `client`.
 
 GitHub runs all of these on every push (`.github/workflows/checks.yml`).

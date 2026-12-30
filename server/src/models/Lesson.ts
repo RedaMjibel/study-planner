@@ -4,7 +4,7 @@ const { ObjectId } = mongoose.Schema.Types;
 
 /** A class that repeats on the same days and time every week, or every two weeks. */
 const LessonSchema = new mongoose.Schema({
-  owner: { type: ObjectId, ref: "User", required: true, index: true },
+  owner: { type: ObjectId, ref: "User", required: true },
   title: { type: String, required: true, trim: true },
   subject: { type: ObjectId, ref: "Subject", default: null },
   place: { type: String, trim: true, default: "" },
@@ -21,5 +21,7 @@ const LessonSchema = new mongoose.Schema({
   // Days it doesn't take place, such as a holiday.
   skipped: { type: [String], default: [] },
 });
+
+LessonSchema.index({ owner: 1, start: 1 });
 
 export default mongoose.model("Lesson", LessonSchema);
