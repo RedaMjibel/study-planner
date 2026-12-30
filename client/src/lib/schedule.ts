@@ -1,5 +1,8 @@
 import type { Block } from "../types/planner";
 
+/** The height of an hour in the calendar, in pixels. */
+export const HOUR = 58;
+
 export type Placed = { block: Block; lane: number; lanes: number };
 
 /** Puts entries that overlap side by side. */
@@ -32,3 +35,7 @@ export const hourRange = (blocks: Block[]) => ({
   first: Math.min(8, ...blocks.map((b) => Math.floor(b.start / 60))),
   last: Math.max(20, ...blocks.map((b) => Math.ceil((b.start + b.minutes) / 60))),
 });
+
+/** The minute of the day at a height on the screen, in a day column of the calendar. */
+export const minuteAt = (column: HTMLElement, y: number) =>
+  Number(column.dataset.firstHour) * 60 + ((y - column.getBoundingClientRect().top) / HOUR) * 60;

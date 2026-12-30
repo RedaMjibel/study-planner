@@ -12,7 +12,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Asks before something that can't be undone. */
+/** Asks before deleting something. */
 export default function ConfirmDialog({ title, children, action, cancel = "Keep it", onConfirm, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

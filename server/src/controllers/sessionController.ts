@@ -3,6 +3,7 @@ import Session from "../models/Session";
 import Task from "../models/Task";
 import { HttpError } from "../utils/httpError";
 import { checkLinks } from "../utils/owned";
+import { keepCopy } from "../utils/trash";
 import { rangeQuery } from "../validation/common";
 import { sessionSchema } from "../validation/planner";
 
@@ -52,7 +53,9 @@ export const createSession = async (req: Request, res: Response) => {
 };
 
 export const deleteSession = async (req: Request, res: Response) => {
-  const session = await Session.findOneAndDelete({ _id: req.params.id, owner: res.locals.user._id });
+  const session = await Session.findOne({ _id: req.params.id, owner: res.locals.user._id });
   if (!session) throw new HttpError(404, "That session no longer exists");
-  res.status(204).end();
+  const undo = await keepCopy(res.locals.user._id, "session", session);
+  await session.deleteOne();
+  res.json({ undo });
 };

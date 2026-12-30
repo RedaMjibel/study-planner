@@ -2,6 +2,9 @@ import axios from "axios";
 
 export const http = axios.create({ baseURL: "/api" });
 
+/** Deletes something. Answers with the id that brings it back. */
+export const remove = async (path: string) => (await http.delete<{ undo: string }>(path)).data.undo;
+
 let onSessionEnded = () => {};
 export const setSessionEndedHandler = (handler: () => void) => {
   onSessionEnded = handler;

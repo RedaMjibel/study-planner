@@ -10,6 +10,8 @@ export const logout = async () => {
   await http.post("/auth/logout");
 };
 export const updateProfile = async (data: ProfileInput) => (await http.patch<User>("/users/me", data)).data;
+/** A file with everything in the account. */
+export const getBackup = async () => (await http.get<Blob>("/users/me/export", { responseType: "blob" })).data;
 export const changePassword = async (data: { currentPassword: string; newPassword: string }) => {
   await http.put("/users/me/password", data);
 };

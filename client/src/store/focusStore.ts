@@ -159,11 +159,11 @@ export const useFocusStore = create<FocusStore>((set, get) => {
         record(Math.round(total / MINUTE));
         change({ ...idle(done % 4 === 0 ? "long" : "short", lengths), rounds: done });
         notify("Focus session finished", "Time for a break.", key);
-        useNoticeStore.getState().show(FOCUS_DONE, true);
+        useNoticeStore.getState().show(FOCUS_DONE, { stay: true });
       } else {
         change(idle("focus", lengths));
         notify("Break finished", "Ready for the next session?", key);
-        useNoticeStore.getState().show("Break finished. Ready for the next session?", true);
+        useNoticeStore.getState().show("Break finished. Ready for the next session?", { stay: true });
       }
     },
 
@@ -198,7 +198,7 @@ window.addEventListener("storage", (e) => {
   if (e.key === timerKey(userId)) {
     const next = JSON.parse(e.newValue) as Timer;
     useFocusStore.setState(next);
-    if (next.rounds > rounds) useNoticeStore.getState().show(FOCUS_DONE, true);
+    if (next.rounds > rounds) useNoticeStore.getState().show(FOCUS_DONE, { stay: true });
     if (status !== "idle" && next.status === "idle" && mode === "focus") {
       // Give the other tab a moment to save it.
       window.setTimeout(() => void usePlannerStore.getState().refreshSessions().catch(() => {}), 1500);

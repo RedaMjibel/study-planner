@@ -5,6 +5,7 @@ import Task, { type TaskDocument } from "../models/Task";
 import { HttpError } from "../utils/httpError";
 import { checkLinks } from "../utils/owned";
 import { nextDueDay } from "../utils/repeat";
+import { keepCopy } from "../utils/trash";
 import { createTaskSchema, updateTaskSchema } from "../validation/task";
 
 const taskMissing = () => new HttpError(404, "That task no longer exists");
@@ -108,11 +109,18 @@ export const updateTask = async (req: Request, res: Response) => {
 };
 
 export const deleteTask = async (req: Request, res: Response) => {
-  const task = await Task.findOneAndDelete(ownTask(req, res));
+  const task = await Task.findOne(ownTask(req, res));
   if (!task) throw taskMissing();
 
+  const used = { owner: task.owner, task: task._id };
+  const undo = await keepCopy(task.owner, "task", task, {
+    blocks: await Block.find(used).lean(),
+    links: { sessions: await Session.find(used).select("_id").lean() },
+  });
+
   // Its calendar time goes too. Study time that already happened stays.
-  await Block.deleteMany({ owner: task.owner, task: task._id });
-  await Session.updateMany({ owner: task.owner, task: task._id }, { $set: { task: null } });
-  res.status(204).end();
+  await task.deleteOne();
+  await Block.deleteMany(used);
+  await Session.updateMany(used, { $set: { task: null } });
+  res.json({ undo });
 };

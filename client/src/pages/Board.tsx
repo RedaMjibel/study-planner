@@ -1,9 +1,11 @@
-import { useState, type DragEvent } from "react";
+import { useState } from "react";
 import SubjectChip from "../components/SubjectChip";
 import PriorityChip from "../components/PriorityChip";
+import TouchHint from "../components/TouchHint";
 import Button from "../components/ui/Button";
 import { addDays, relativeDay } from "../lib/dates";
 import { doneSubtasks, dueLabel, finishedDay, isOverdue } from "../lib/tasks";
+import { useDrag, type DragPoint } from "../lib/useDrag";
 import { useTaskActions } from "../lib/useTaskActions";
 import { useNow, useToday } from "../store/clockStore";
 import { usePlannerStore } from "../store/plannerStore";
@@ -25,7 +27,6 @@ export default function Board() {
   const now = useNow();
   const today = useToday();
   const [project, setProject] = useState("all");
-  const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
 
   const weekAgo = addDays(today, -7);
@@ -37,55 +38,52 @@ export default function Board() {
       .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
   };
 
-  const drop = (e: DragEvent, { status, index }: Target) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const task = tasks.find((t) => t._id === dragged);
-    setDragged(null);
-    setTarget(null);
-    if (!task) return;
+  /** The column under the pointer, and the place among its cards. */
+  const targetAt = ({ under, y }: DragPoint): Target | null => {
+    const column = under?.closest<HTMLElement>("[data-column]");
+    if (!column) return null;
+    const above = [...column.querySelectorAll("[data-grab]")].filter((card) => {
+      const box = card.getBoundingClientRect();
+      return y > box.top + box.height / 2;
+    });
+    return { status: column.dataset.column as Status, index: above.length };
+  };
+
+  const drop = (task: Task, { status, index }: Target) => {
     if (status === "done") {
       if (task.status !== "done") void change(task, { status });
       return;
     }
     // Take a place between the two cards it was dropped between.
     const all = inColumn(status);
+    const own = all.findIndex((t) => t._id === task._id);
+    if (own !== -1 && (index === own || index === own + 1)) return;
     const before = all.slice(0, index).filter((t) => t._id !== task._id).at(-1);
     const after = all.slice(index).find((t) => t._id !== task._id);
     const order = before && after ? (before.order + after.order) / 2 : before ? before.order + 1000 : after ? after.order - 1000 : task.order;
-    if (status !== task.status || order !== task.order) void change(task, { status, order });
+    void change(task, { status, order });
   };
 
-  const aim = (e: DragEvent, next: Target) => {
-    if (!dragged) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (target?.status !== next.status || target.index !== next.index) setTarget(next);
-  };
-
-  const cardTarget = (e: DragEvent<HTMLElement>, status: Status, index: number): Target => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return { status, index: e.clientY > box.top + box.height / 2 ? index + 1 : index };
-  };
+  const { dragged, grab } = useDrag<string>({
+    onMove: (_id, point) => {
+      const next = targetAt(point);
+      setTarget((last) => (last?.status === next?.status && last?.index === next?.index ? last : next));
+    },
+    onDrop: (id, point) => {
+      const task = tasks.find((t) => t._id === id);
+      const to = targetAt(point);
+      if (task && to) drop(task, to);
+    },
+    onEnd: () => setTarget(null),
+  });
 
   const card = (task: Task, index: number, column: (typeof columns)[number]) => {
     const overdue = isOverdue(task, now);
     return (
       <li
         key={task._id}
-        draggable
-        onDragStart={(e) => {
-          e.dataTransfer.setData("text/plain", task.title);
-          e.dataTransfer.effectAllowed = "move";
-          setDragged(task._id);
-        }}
-        onDragEnd={() => {
-          setDragged(null);
-          setTarget(null);
-        }}
-        onDragOver={(e) => aim(e, cardTarget(e, column.status, index))}
-        onDrop={(e) => drop(e, cardTarget(e, column.status, index))}
-        className={`relative flex cursor-grab flex-col gap-2 rounded-xl border border-line bg-card p-4 ${dragged === task._id ? "opacity-50" : ""}`}
+        {...grab(task._id)}
+        className={`relative flex flex-col gap-2 rounded-xl border border-line bg-card p-4 ${dragged === task._id ? "opacity-50" : ""}`}
       >
         {dragged && column.status !== "done" && target?.status === column.status && target.index === index && <Marker className="-top-2" />}
         {dragged && column.status !== "done" && target?.status === column.status && target.index === index + 1 && <Marker className="-bottom-2" />}
@@ -118,7 +116,7 @@ export default function Board() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">Board</h1>
-          <p className="mt-1 text-muted">Drag a card to reorder it or change column, or use its move button.</p>
+          <p className="mt-1 text-muted">Drag a card to reorder it or change column, or use its move button.<TouchHint /></p>
         </div>
         {projects.length > 0 && (
           <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="min-h-11 max-w-56 rounded-[10px] border border-control bg-card px-3 font-medium">
@@ -138,8 +136,7 @@ export default function Board() {
             <section
               key={column.status}
               aria-label={column.name}
-              onDragOver={(e) => aim(e, { status: column.status, index: items.length })}
-              onDrop={(e) => drop(e, { status: column.status, index: items.length })}
+              data-column={column.status}
               className={`flex flex-col gap-3 rounded-2xl border border-line p-3.5 lg:min-h-[560px] ${dragged && target?.status === column.status ? "bg-soft" : ""}`}
             >
               <div className="flex items-center justify-between px-1.5 pt-1">

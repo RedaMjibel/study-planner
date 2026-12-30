@@ -248,7 +248,7 @@ export default function TaskForm({ task, defaults, onClose }: { task?: Task; def
             onClose();
           }}
         >
-          “{task.title}” and its time in the calendar will be deleted for good. Study time you already logged stays.
+          “{task.title}” and its time in the calendar will be deleted. Study time you already logged stays.
         </ConfirmDialog>
       )}
     </Dialog>

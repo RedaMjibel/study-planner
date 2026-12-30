@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // The app calls /api on its own address and Vite passes it to the server.
-    proxy: { '/api': 'http://localhost:5000' },
+    proxy: { '/api': `http://localhost:${process.env.API_PORT ?? 5000}` },
   },
 })

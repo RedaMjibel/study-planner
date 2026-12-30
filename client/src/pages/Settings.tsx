@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
-import { changePassword } from "../api/auth";
+import { changePassword, getBackup } from "../api/auth";
 import { toApiError } from "../api/client";
 import { ProjectsSection, SubjectsSection } from "../components/ManageLists";
+import ShortcutList from "../components/ShortcutList";
 import Button from "../components/ui/Button";
 import Field from "../components/ui/Field";
+import { toDay } from "../lib/dates";
 import { canNotify, notificationsOn, setNotifications } from "../lib/notify";
+import { setShortcuts, shortcutsOn } from "../lib/shortcuts";
 import { useAuthStore } from "../store/authStore";
 import { useNoticeStore } from "../store/noticeStore";
 import type { Theme } from "../types/user";
@@ -164,6 +167,65 @@ function NotificationsSection() {
   );
 }
 
+function ShortcutsSection() {
+  const [on, setOn] = useState(shortcutsOn);
+
+  return (
+    <section className={section}>
+      <h2 className="mb-2 text-lg font-semibold">Keyboard shortcuts</h2>
+      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 pr-4">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={() => {
+            setShortcuts(!on);
+            setOn(!on);
+          }}
+          className="h-5 w-5 accent-accent"
+        />
+        Use keyboard shortcuts on this device
+      </label>
+      {on && (
+        <div className="mt-1 max-w-md">
+          <ShortcutList />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BackupSection() {
+  const showNotice = useNoticeStore((s) => s.show);
+  const [busy, setBusy] = useState(false);
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      const url = URL.createObjectURL(await getBackup());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `study-planner-${toDay(Date.now())}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (error) {
+      showNotice(toApiError(error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className={section}>
+      <h2 className="text-lg font-semibold">Backup</h2>
+      <p className="mb-4 mt-1 max-w-prose text-muted">
+        Download a copy of your tasks, notes, calendar, study time, subjects and projects as a JSON file. Study Planner can't load the file back in yet.
+      </p>
+      <Button variant="secondary" disabled={busy} onClick={() => void download()}>
+        {busy ? "Preparing…" : "Download a copy"}
+      </Button>
+    </section>
+  );
+}
+
 function PasswordSection() {
   const showNotice = useNoticeStore((s) => s.show);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -248,7 +310,9 @@ export default function Settings() {
         <TimerSection />
         <NotificationsSection />
         <ThemeSection />
+        <ShortcutsSection />
         <PasswordSection />
+        <BackupSection />
       </div>
     </>
   );

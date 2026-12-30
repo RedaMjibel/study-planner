@@ -33,6 +33,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     useFocusStore.getState().close();
     useFilterStore.getState().clear();
     useUiStore.getState().closeForms();
+    useNoticeStore.getState().clear();
     set({ user: null, state: "guest" });
   };
 

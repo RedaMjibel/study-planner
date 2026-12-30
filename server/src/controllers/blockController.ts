@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import Block from "../models/Block";
 import { HttpError } from "../utils/httpError";
 import { checkLinks } from "../utils/owned";
+import { keepCopy } from "../utils/trash";
 import { rangeQuery } from "../validation/common";
 import { blockSchema } from "../validation/planner";
 
@@ -31,7 +32,9 @@ export const updateBlock = async (req: Request, res: Response) => {
 };
 
 export const deleteBlock = async (req: Request, res: Response) => {
-  const block = await Block.findOneAndDelete({ _id: req.params.id, owner: res.locals.user._id });
+  const block = await Block.findOne({ _id: req.params.id, owner: res.locals.user._id });
   if (!block) throw missing();
-  res.status(204).end();
+  const undo = await keepCopy(res.locals.user._id, "block", block);
+  await block.deleteOne();
+  res.json({ undo });
 };

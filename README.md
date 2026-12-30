@@ -11,7 +11,7 @@ Plan, do and review your studying in one place. React, TypeScript, Zustand and T
 - **Focus:** a Pomodoro timer, logged study time, weekly goals and streaks
 - **Notes:** notes with links to learning resources
 - **Statistics:** study time, finished tasks and progress, week by week
-- **Settings:** profile, subjects and goals, projects, timer lengths, notifications, theme and password
+- **Settings:** profile, subjects and goals, projects, timer lengths, notifications, theme, keyboard shortcuts, password and a backup to download
 
 ## Run it on your computer
 
@@ -44,6 +44,9 @@ The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SEC
 
 ## Good to know
 
+- Deleting offers Undo for 15 seconds. The server keeps a copy for a day, and MongoDB then removes it.
+- On a touch screen, hold a card still for a moment to drag it.
+- Press `?` to see the keyboard shortcuts. Settings can turn them off.
 - Finishing a repeating task adds the next one. Reopening it takes that one away again.
 - Reminders show while the app is open in a browser tab. There are no emails.
 - The focus timer keeps going across pages and reloads.
@@ -56,3 +59,8 @@ The first `npm run dev` in `server` creates `server/.env` with a random `JWT_SEC
 | `server` | `npm run typecheck` | Type checks |
 | `client` | `npm run build` | Type checks and builds |
 | `client` | `npm run lint` | ESLint |
+| `client` | `npm run test:browser` | Uses the app in a real browser, in a separate `study-planner-browser-test` database |
+
+Both kinds of tests need MongoDB running. Before the first browser test, run `npx playwright install chromium` in `client`.
+
+GitHub runs all of these on every push (`.github/workflows/checks.yml`).

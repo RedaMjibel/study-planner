@@ -1,25 +1,23 @@
-import type { DragEvent, MouseEvent } from "react";
 import { clock, toDay, weekday, longDate } from "../lib/dates";
 import { colorStyle } from "../lib/colors";
-import { hourRange, placeBlocks } from "../lib/schedule";
+import { HOUR, hourRange, minuteAt, placeBlocks } from "../lib/schedule";
 import { useNow } from "../store/clockStore";
 import { usePlannerStore } from "../store/plannerStore";
 import { useUiStore } from "../store/uiStore";
 import type { Block } from "../types/planner";
 
-const HOUR = 58;
-
 type Props = {
   days: string[];
   /** Hidden where the page already says which day it is. */
   headings?: boolean;
-  onDragBlock?: (block: Block, grabbedMinutes: number) => void;
-  /** Called with the day and the minute under the pointer. */
-  onDrop?: (day: string, minute: number) => void;
+  /** Makes entries draggable, with the props from useDrag. */
+  grab?: (block: Block) => object;
+  /** Where the dragged entry would land. */
+  landing?: { day: string; start: number; minutes: number } | null;
 };
 
 /** Hours down the side, days across. Click an empty slot to add, or an entry to change it. */
-export default function TimeGrid({ days, headings = true, onDragBlock, onDrop }: Props) {
+export default function TimeGrid({ days, headings = true, grab, landing }: Props) {
   const { blocks, subjects, tasks } = usePlannerStore();
   const openBlock = useUiStore((s) => s.openBlock);
   const now = useNow();
@@ -31,9 +29,6 @@ export default function TimeGrid({ days, headings = true, onDragBlock, onDrop }:
   const { first, last } = hourRange(shown);
   const hourList = Array.from({ length: last - first }, (_, i) => first + i);
   const top = (minute: number) => ((minute - first * 60) / 60) * HOUR;
-
-  const minuteAt = (e: MouseEvent<HTMLElement> | DragEvent<HTMLElement>) =>
-    first * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60;
 
   return (
     <div className="flex" style={{ minWidth: days.length > 1 ? 680 : undefined }}>
@@ -54,12 +49,8 @@ export default function TimeGrid({ days, headings = true, onDragBlock, onDrop }:
           )}
           <div
             data-day={day}
-            onClick={(e) => openBlock({ defaults: { day, start: Math.min(23 * 60, Math.floor(minuteAt(e) / 30) * 30) } })}
-            onDragOver={(e) => onDrop && e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              onDrop?.(day, minuteAt(e));
-            }}
+            data-first-hour={first}
+            onClick={(e) => openBlock({ defaults: { day, start: Math.min(23 * 60, Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30) } })}
             className="relative cursor-pointer"
             style={{
               height: hourList.length * HOUR,
@@ -74,13 +65,9 @@ export default function TimeGrid({ days, headings = true, onDragBlock, onDrop }:
                 <button
                   key={block._id}
                   type="button"
-                  draggable={Boolean(onDragBlock)}
+                  {...grab?.(block)}
                   aria-label={`${title}, ${longDate(day)}, ${range}`}
                   title={`${title}, ${range}`}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/plain", title);
-                    onDragBlock?.(block, ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60);
-                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     openBlock({ block });
@@ -99,6 +86,15 @@ export default function TimeGrid({ days, headings = true, onDragBlock, onDrop }:
                 </button>
               );
             })}
+            {landing?.day === day && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0.5 z-[60] rounded-[7px] border-2 border-dashed border-accent bg-soft px-2 text-[13px] font-semibold text-soft-ink"
+                style={{ top: top(landing.start), height: (landing.minutes / 60) * HOUR }}
+              >
+                {clock(landing.start)}
+              </div>
+            )}
             {day === today && nowMinute >= first * 60 && nowMinute < last * 60 && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-0.5 bg-accent" style={{ top: top(nowMinute) }}>
                 <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-accent" />

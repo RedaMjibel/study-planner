@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toApiError } from "../api/client";
 import TimeGrid from "../components/TimeGrid";
+import TouchHint from "../components/TouchHint";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Icon from "../components/ui/Icon";
@@ -8,6 +9,8 @@ import Segments from "../components/ui/Segments";
 import { addDays, addMonths, clock, dayMonth, duration, fromDay, fullDayMonth, longDate, monthGrid, monthYear, weekOf } from "../lib/dates";
 import { byDue, dueLabel, dueText, isDone } from "../lib/tasks";
 import { colorStyle } from "../lib/colors";
+import { minuteAt } from "../lib/schedule";
+import { useDrag, type DragPoint } from "../lib/useDrag";
 import { useTaskActions } from "../lib/useTaskActions";
 import { useToday } from "../store/clockStore";
 import { useNoticeStore } from "../store/noticeStore";
@@ -17,7 +20,8 @@ import type { Block } from "../types/planner";
 import type { Task } from "../types/task";
 
 type View = "day" | "week" | "month";
-type Dragged = { kind: "plan"; task: Task } | { kind: "due"; task: Task } | { kind: "block"; block: Block; grabbed: number };
+type Dragged = { kind: "plan"; task: Task } | { kind: "due"; task: Task } | { kind: "block"; block: Block };
+type Landing = { day: string; start: number | null; minutes: number };
 
 const views: { value: View; label: string }[] = [
   { value: "day", label: "Day" },
@@ -35,7 +39,7 @@ export default function Calendar() {
   const today = useToday();
   const [view, setView] = useState<View>(() => (window.matchMedia("(min-width: 768px)").matches ? "week" : "day"));
   const [day, setDay] = useState(today);
-  const [dragged, setDragged] = useState<Dragged | null>(null);
+  const [landing, setLanding] = useState<Landing | null>(null);
 
   const days = useMemo(() => (view === "day" ? [day] : view === "week" ? weekOf(day) : monthGrid(day)), [view, day]);
   const from = days[0];
@@ -64,24 +68,33 @@ export default function Calendar() {
   const place = (block: Block, onDay: string, start: number) =>
     attempt(() => updateBlock(block._id, { title: block.title, task: block.task, subject: block.subject, minutes: block.minutes, day: onDay, start }));
 
-  const dropOnTime = (onDay: string, minute: number) => {
-    const item = dragged;
-    setDragged(null);
-    if (!item) return;
-    const length = item.kind === "block" ? item.block.minutes : PLAN_MINUTES;
-    const at = item.kind === "block" ? minute - item.grabbed : minute;
-    const start = Math.max(0, Math.min(1440 - length, Math.round(at / 15) * 15));
-    if (item.kind === "block") void place(item.block, onDay, start);
-    else void plan(item.task, onDay, start);
+  /** The day under the pointer, and the time too when the view shows hours. */
+  const landingAt = (item: Dragged, { under, y, grabbedY }: DragPoint): Landing | null => {
+    const column = under?.closest<HTMLElement>("[data-day]");
+    if (!column?.dataset.day) return null;
+    const minutes = item.kind === "block" ? item.block.minutes : PLAN_MINUTES;
+    if (view === "month") return { day: column.dataset.day, start: null, minutes };
+    const minute = minuteAt(column, item.kind === "block" ? y - grabbedY : y);
+    return { day: column.dataset.day, start: Math.max(0, Math.min(1440 - minutes, Math.round(minute / 15) * 15)), minutes };
   };
 
-  const dropOnDate = (onDay: string) => {
-    const item = dragged;
-    setDragged(null);
-    if (item?.kind === "block") void place(item.block, onDay, item.block.start);
-    if (item?.kind === "due") void change(item.task, { dueDate: onDay });
-    if (item?.kind === "plan") void plan(item.task, onDay, 9 * 60);
-  };
+  const { grab } = useDrag<Dragged>({
+    onMove: (item, point) => {
+      const next = landingAt(item, point);
+      setLanding((last) => (last?.day === next?.day && last?.start === next?.start ? last : next));
+    },
+    onDrop: (item, point) => {
+      const to = landingAt(item, point);
+      if (!to) return;
+      if (item.kind === "block") {
+        const start = to.start ?? item.block.start;
+        if (to.day !== item.block.day || start !== item.block.start) void place(item.block, to.day, start);
+      } else if (item.kind === "due" && to.start === null) {
+        if (to.day !== item.task.dueDate) void change(item.task, { dueDate: to.day });
+      } else void plan(item.task, to.day, to.start ?? 9 * 60);
+    },
+    onEnd: () => setLanding(null),
+  });
 
   const planned = new Set(blocks.filter((b) => b.day >= today).map((b) => b.task));
   const unplanned = tasks.filter((t) => !isDone(t) && !planned.has(t._id)).sort(byDue);
@@ -111,7 +124,7 @@ export default function Calendar() {
       </div>
 
       <div className="mt-5 flex flex-col items-start gap-5 xl:flex-row">
-        <section aria-label="Calendar" className="w-full min-w-0 flex-1 overflow-x-auto rounded-[14px] bg-card p-3 sm:p-4">
+        <section aria-label="Calendar" data-scroll-x className="w-full min-w-0 flex-1 overflow-x-auto rounded-[14px] bg-card p-3 sm:p-4">
           {dueInView.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-muted">Due</span>
@@ -130,7 +143,7 @@ export default function Calendar() {
           )}
 
           {view !== "month" ? (
-            <TimeGrid days={days} onDragBlock={(block, grabbed) => setDragged({ kind: "block", block, grabbed })} onDrop={dropOnTime} />
+            <TimeGrid days={days} grab={(block) => grab({ kind: "block", block })} landing={landing?.start == null ? null : { ...landing, start: landing.start }} />
           ) : (
             <div className="grid min-w-[640px] grid-cols-7 gap-1.5">
               {weekdays.map((name) => (
@@ -154,7 +167,7 @@ export default function Calendar() {
                         name: `${task?.title ?? block.title}, ${clock(block.start)}`,
                         subject: task ? task.subject : block.subject,
                         done: task?.status === "done",
-                        drag: { kind: "block", block, grabbed: 0 } as Dragged,
+                        drag: { kind: "block", block } as Dragged,
                         open: () => openBlock({ block }),
                       };
                     }),
@@ -164,12 +177,7 @@ export default function Calendar() {
                   <div
                     key={cell}
                     data-day={cell}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      dropOnDate(cell);
-                    }}
-                    className={`flex min-h-[116px] min-w-0 flex-col gap-1 rounded-[10px] border p-1.5 ${cell === today ? "border-accent bg-soft" : "border-line"}`}
+                    className={`flex min-h-[116px] min-w-0 flex-col gap-1 rounded-[10px] border p-1.5 ${cell === today ? "border-accent bg-soft" : "border-line"} ${landing?.day === cell ? "outline-dashed outline-2 outline-accent" : ""}`}
                   >
                     <button
                       type="button"
@@ -186,13 +194,9 @@ export default function Calendar() {
                       <button
                         key={item.id}
                         type="button"
-                        draggable
+                        {...grab(item.drag)}
                         aria-label={item.name}
                         title={item.name}
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData("text/plain", item.name);
-                          setDragged(item.drag);
-                        }}
                         onClick={item.open}
                         className={`min-h-6 truncate rounded-[5px] px-1.5 text-left text-xs font-semibold ${item.done ? "line-through opacity-70" : ""}`}
                         style={colorStyle(subjects.find((s) => s._id === item.subject))}
@@ -220,7 +224,7 @@ export default function Calendar() {
         </section>
 
         <Card title="Not planned yet" className="w-full xl:w-64">
-          <p className="-mt-2 mb-3 text-sm text-muted">Drag a task onto a day to set aside time for it, or press Plan.</p>
+          <p className="-mt-2 mb-3 text-sm text-muted">Drag a task onto a day to set aside time for it, or press Plan.<TouchHint /></p>
           {unplanned.length === 0 ? (
             <p>Every open task has time in the calendar.</p>
           ) : (
@@ -228,13 +232,8 @@ export default function Calendar() {
               {unplanned.map((task) => (
                 <li
                   key={task._id}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/plain", task.title);
-                    setDragged({ kind: "plan", task });
-                  }}
-                  onDragEnd={() => setDragged(null)}
-                  className="flex cursor-grab items-center justify-between gap-2 rounded-[10px] py-1.5 pl-3 pr-1"
+                  {...grab({ kind: "plan", task })}
+                  className="flex items-center justify-between gap-2 rounded-[10px] py-1.5 pl-3 pr-1"
                   style={colorStyle(subjects.find((s) => s._id === task.subject))}
                 >
                   <div className="min-w-0">

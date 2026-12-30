@@ -6,6 +6,7 @@ import Subject from "../models/Subject";
 import Task from "../models/Task";
 import { HttpError } from "../utils/httpError";
 import { duplicateName } from "../utils/owned";
+import { keepCopy } from "../utils/trash";
 import { createSubjectSchema, updateSubjectSchema } from "../validation/planner";
 
 const missing = () => new HttpError(404, "That subject no longer exists");
@@ -33,14 +34,24 @@ export const updateSubject = async (req: Request, res: Response) => {
 
 export const deleteSubject = async (req: Request, res: Response) => {
   const owner = res.locals.user._id;
-  const subject = await Subject.findOneAndDelete({ _id: req.params.id, owner });
+  const subject = await Subject.findOne({ _id: req.params.id, owner });
   if (!subject) throw missing();
 
   const used = { owner, subject: subject._id };
+  const undo = await keepCopy(owner, "subject", subject, {
+    links: {
+      tasks: await Task.find(used).select("_id").lean(),
+      blocks: await Block.find(used).select("_id").lean(),
+      sessions: await Session.find(used).select("_id").lean(),
+      notes: await Note.find(used).select("_id").lean(),
+    },
+  });
+
+  await subject.deleteOne();
   const clear = { $set: { subject: null } };
   await Task.updateMany(used, clear);
   await Block.updateMany(used, clear);
   await Session.updateMany(used, clear);
   await Note.updateMany(used, clear, { timestamps: false });
-  res.status(204).end();
+  res.json({ undo });
 };

@@ -121,7 +121,7 @@ describe("tasks", () => {
     const { body: updated } = await agent.put(`/api/tasks/${task._id}`).send({ status: "done" }).expect(200);
     expect(updated.task).toMatchObject({ title: "Read chapter 4", status: "done", completedAt: expect.any(String) });
 
-    await agent.delete(`/api/tasks/${task._id}`).expect(204);
+    await agent.delete(`/api/tasks/${task._id}`).expect(200);
     expect((await agent.get("/api/tasks").expect(200)).body).toEqual([]);
   });
 

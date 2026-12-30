@@ -1,5 +1,6 @@
-import { Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { isShortcut } from "../lib/shortcuts";
 import { useAuthStore } from "../store/authStore";
 import { useClockStore } from "../store/clockStore";
 import { timeLeft, useFocusStore } from "../store/focusStore";
@@ -7,8 +8,10 @@ import { usePlannerStore } from "../store/plannerStore";
 import { useThemeStore } from "../store/themeStore";
 import { useUiStore } from "../store/uiStore";
 import BlockForm from "./BlockForm";
+import CrashGuard from "./CrashGuard";
 import NotificationBell from "./NotificationBell";
 import SearchBox from "./SearchBox";
+import ShortcutList from "./ShortcutList";
 import TaskForm from "./TaskForm";
 import Button from "./ui/Button";
 import Dialog from "./ui/Dialog";
@@ -61,6 +64,29 @@ function useClockwork() {
   }, [updateClock, tick, saveWaiting]);
 }
 
+function useShortcuts(showList: () => void) {
+  const navigate = useNavigate();
+  const openTask = useUiStore((s) => s.openTask);
+
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (!isShortcut(e)) return;
+      const page = /^[1-8]$/.test(e.key) ? all[Number(e.key) - 1] : undefined;
+      // These need the planner, which may still be loading.
+      const ready = usePlannerStore.getState().state === "ready";
+      if (page) navigate(page.to);
+      else if (e.key.toLowerCase() === "n" && ready) openTask();
+      else if (e.key === "/") document.getElementById("search")?.focus();
+      else if (e.key === "?") showList();
+      else return;
+      // Otherwise the letter would be typed into what just opened.
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [navigate, openTask, showList]);
+}
+
 export default function AppLayout() {
   const user = useAuthStore((s) => s.user);
   const saveTheme = useAuthStore((s) => s.saveTheme);
@@ -68,9 +94,12 @@ export default function AppLayout() {
   const { state, error, load } = usePlannerStore();
   const { taskForm, blockForm, openTask, closeForms } = useUiStore();
   const [more, setMore] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const showKeys = useCallback(() => setKeys(true), []);
   const { pathname } = useLocation();
 
   useClockwork();
+  useShortcuts(showKeys);
   useEffect(() => {
     void load();
   }, [load]);
@@ -127,9 +156,11 @@ export default function AppLayout() {
               </section>
             )}
             {state === "ready" && (
-              <Suspense fallback={null}>
-                <Outlet />
-              </Suspense>
+              <CrashGuard resetKey={pathname}>
+                <Suspense fallback={null}>
+                  <Outlet />
+                </Suspense>
+              </CrashGuard>
             )}
           </main>
         </div>
@@ -158,6 +189,11 @@ export default function AppLayout() {
               </NavLink>
             ))}
           </nav>
+        </Dialog>
+      )}
+      {keys && (
+        <Dialog title="Keyboard shortcuts" onClose={() => setKeys(false)}>
+          <ShortcutList />
         </Dialog>
       )}
       {taskForm && <TaskForm task={taskForm.task} defaults={taskForm.defaults} onClose={closeForms} />}

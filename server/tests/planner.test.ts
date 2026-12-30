@@ -124,7 +124,7 @@ describe("subjects and projects", () => {
     await add("tasks", { title: "Problem set", subject: subject._id });
     await add("notes", { title: "Formulas", subject: subject._id });
     await add("blocks", { title: "Lecture", day: "2027-01-14", start: 780, minutes: 90, subject: subject._id });
-    await agent.delete(`/api/subjects/${subject._id}`).expect(204);
+    await agent.delete(`/api/subjects/${subject._id}`).expect(200);
     expect((await list("tasks"))[0].subject).toBeNull();
     expect((await list("notes"))[0].subject).toBeNull();
     expect((await list("blocks?from=2027-01-01&to=2027-01-31"))[0].subject).toBeNull();
@@ -145,7 +145,7 @@ describe("calendar", () => {
   it("removes a task's calendar time with the task", async () => {
     const task = await add("tasks", { title: "Essay" });
     await add("blocks", { title: "Essay", day: "2027-01-14", start: 600, minutes: 60, task: task._id });
-    await agent.delete(`/api/tasks/${task._id}`).expect(204);
+    await agent.delete(`/api/tasks/${task._id}`).expect(200);
     expect(await list("blocks?from=2027-01-01&to=2027-01-31")).toEqual([]);
   });
 });
@@ -161,7 +161,7 @@ describe("study sessions", () => {
     await add("sessions", { ...session, key: "b", minutes: 20, task: task._id });
     expect(await list("sessions/summary")).toEqual([{ day: "2027-01-14", subject: subject._id, minutes: 45 }]);
 
-    await agent.delete(`/api/tasks/${task._id}`).expect(204);
+    await agent.delete(`/api/tasks/${task._id}`).expect(200);
     const kept = await list("sessions?from=2027-01-14&to=2027-01-14");
     expect(kept.map((s: { title: string; task: null }) => [s.title, s.task])).toEqual([["Vocabulary", null], ["Vocabulary", null]]);
   });
@@ -196,4 +196,96 @@ it("keeps every kind of record private", async () => {
     expect(await list(path + range)).toHaveLength(1);
     await request(app).get(`/api/${path}`).expect(401);
   }
+});
+
+describe("undoing a delete", () => {
+  const remove = async (path: string) => (await agent.delete(`/api/${path}`).expect(200)).body.undo as string;
+  const undo = (id: string, who = agent) => who.post(`/api/trash/${id}/restore`);
+  const at = "2027-01-14T10:00:00.000Z";
+
+  it("brings back a task with its calendar time and study time", async () => {
+    const task = await add("tasks", { title: "Essay", tags: ["draft"], subtasks: [{ title: "Outline", done: true }], dueDate: "2027-01-20" });
+    const block = await add("blocks", { title: "Essay", task: task._id, day: "2027-01-14", start: 600, minutes: 60 });
+    const session = await add("sessions", { key: "k1", day: "2027-01-14", startedAt: at, minutes: 25, task: task._id });
+
+    const id = await remove(`tasks/${task._id}`);
+    expect(await list("tasks")).toEqual([]);
+    await undo(id).expect(204);
+
+    expect(await list("tasks")).toEqual([task]);
+    expect(await list("blocks?from=2027-01-01&to=2027-01-31")).toEqual([block]);
+    expect((await list("sessions?from=2027-01-14&to=2027-01-14"))[0]).toMatchObject({ _id: session._id, task: task._id });
+    await undo(id).expect(404);
+  });
+
+  it("gives a subject back to what used it, unless that has a new one", async () => {
+    const subject = await add("subjects", { name: "Physics" });
+    const other = await add("subjects", { name: "Maths" });
+    const kept = await add("tasks", { title: "Kept", subject: subject._id });
+    const moved = await add("tasks", { title: "Moved", subject: subject._id });
+    const note = await add("notes", { title: "Formulas", subject: subject._id });
+
+    const id = await remove(`subjects/${subject._id}`);
+    await agent.put(`/api/tasks/${moved._id}`).send({ subject: other._id }).expect(200);
+    await undo(id).expect(204);
+
+    const tasks = await list("tasks");
+    expect(tasks.find((t: { _id: string }) => t._id === kept._id).subject).toBe(subject._id);
+    expect(tasks.find((t: { _id: string }) => t._id === moved._id).subject).toBe(other._id);
+    expect(await list("notes")).toEqual([note]);
+  });
+
+  it("restores projects, notes, calendar entries and sessions", async () => {
+    const project = await add("projects", { name: "Finals" });
+    const task = await add("tasks", { title: "Revise", project: project._id });
+    const note = await add("notes", { title: "Plan" });
+    const block = await add("blocks", { title: "Gym", day: "2027-01-14", start: 600, minutes: 30 });
+    const session = await add("sessions", { key: "k2", day: "2027-01-14", startedAt: at, minutes: 25 });
+
+    for (const path of [`projects/${project._id}`, `notes/${note._id}`, `blocks/${block._id}`, `sessions/${session._id}`]) {
+      await undo(await remove(path)).expect(204);
+    }
+    expect(await list("projects")).toEqual([project]);
+    expect(await list("tasks")).toEqual([task]);
+    expect(await list("notes")).toEqual([note]);
+    expect(await list("blocks?from=2027-01-14&to=2027-01-14")).toEqual([block]);
+    expect(await list("sessions?from=2027-01-14&to=2027-01-14")).toEqual([session]);
+  });
+
+  it("copes with a taken name and with links that are gone", async () => {
+    const subject = await add("subjects", { name: "Physics" });
+    const note = await add("notes", { title: "Formulas", subject: subject._id });
+    const undoNote = await remove(`notes/${note._id}`);
+    const undoSubject = await remove(`subjects/${subject._id}`);
+    await add("subjects", { name: "Physics" });
+
+    await undo(undoSubject).expect(409);
+    await undo(undoNote).expect(204);
+    expect((await list("notes"))[0].subject).toBeNull();
+  });
+
+  it("belongs to one account", async () => {
+    const note = await add("notes", { title: "Private" });
+    const id = await remove(`notes/${note._id}`);
+    await undo(id, other).expect(404);
+    expect(await list("notes", other)).toEqual([]);
+    await undo(id).expect(204);
+  });
+});
+
+describe("backup", () => {
+  it("holds everything in the account and nothing private or from others", async () => {
+    await add("subjects", { name: "Physics" });
+    await add("tasks", { title: "Mine" });
+    await add("notes", { title: "Formulas" });
+    await add("tasks", { title: "Theirs" }, other);
+
+    const res = await agent.get("/api/users/me/export").expect(200);
+    expect(res.headers["content-disposition"]).toContain("study-planner-backup.json");
+    expect(res.body.profile.email).toBe("first@example.com");
+    expect(res.body.tasks.map((t: { title: string }) => t.title)).toEqual(["Mine"]);
+    expect(res.body.notes).toHaveLength(1);
+    expect(res.text).not.toMatch(/passwordHash|"owner"/);
+    await request(app).get("/api/users/me/export").expect(401);
+  });
 });

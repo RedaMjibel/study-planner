@@ -12,6 +12,7 @@ import projectRoutes from "./routes/projectRoutes";
 import sessionRoutes from "./routes/sessionRoutes";
 import subjectRoutes from "./routes/subjectRoutes";
 import taskRoutes from "./routes/taskRoutes";
+import trashRoutes from "./routes/trashRoutes";
 import userRoutes from "./routes/userRoutes";
 
 const app = express();
@@ -32,6 +33,7 @@ app.use("/api/projects", requireAuth, projectRoutes);
 app.use("/api/blocks", requireAuth, blockRoutes);
 app.use("/api/sessions", requireAuth, sessionRoutes);
 app.use("/api/notes", requireAuth, noteRoutes);
+app.use("/api/trash", requireAuth, trashRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

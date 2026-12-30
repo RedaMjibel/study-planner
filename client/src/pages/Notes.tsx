@@ -244,7 +244,7 @@ export default function Notes() {
             navigate("/notes");
           }}
         >
-          “{open.title}” will be deleted for good.
+          “{open.title}” and its links will be deleted.
         </ConfirmDialog>
       )}
     </>

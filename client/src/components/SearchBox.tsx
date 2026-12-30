@@ -60,6 +60,7 @@ export default function SearchBox() {
       <div ref={box} className="flex h-11 items-center gap-2.5 rounded-[10px] border border-line bg-card px-3.5 text-muted">
         <Icon name="search" size={18} />
         <input
+          id="search"
           type="search"
           aria-label="Search tasks, notes and projects"
           placeholder="Search tasks, notes, projects"

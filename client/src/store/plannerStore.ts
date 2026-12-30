@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { toApiError } from "../api/client";
-import { blocksApi, notesApi, projectsApi, sessionsApi, subjectsApi } from "../api/planner";
+import { blocksApi, notesApi, projectsApi, sessionsApi, subjectsApi, undoDelete } from "../api/planner";
 import * as tasksApi from "../api/tasks";
 import { addDays, toDay } from "../lib/dates";
 import type { Block, BlockInput, DayTotal, Note, NoteInput, Project, ProjectInput, Session, SessionInput, Subject, SubjectInput } from "../types/planner";
 import type { Task, TaskInput } from "../types/task";
+import { useNoticeStore } from "./noticeStore";
 
 type Data = {
   tasks: Task[];
@@ -18,6 +19,8 @@ type Data = {
 };
 
 type PlannerStore = Data & {
+  /** The days of the calendar that have been opened so far. */
+  span: { from: string; to: string } | null;
   state: "loading" | "ready" | "failed";
   error: string;
 
@@ -53,7 +56,10 @@ type PlannerStore = Data & {
   refreshSessions: () => Promise<void>;
 };
 
-const empty: Data & Pick<PlannerStore, "state" | "error"> = {
+// Everything that is deleted can be brought back for a while with Undo.
+
+const empty: Data & Pick<PlannerStore, "state" | "error" | "span"> = {
+  span: null,
   tasks: [],
   subjects: [],
   projects: [],
@@ -91,23 +97,42 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
     });
   };
 
+  const fetchAll = async () => {
+    const today = toDay(Date.now());
+    const span = get().span ?? { from: addDays(today, -14), to: addDays(today, 90) };
+    const [tasks, subjects, projects, blocks, notes, sessions, totals] = await Promise.all([
+      tasksApi.getTasks(),
+      subjectsApi.list(),
+      projectsApi.list(),
+      blocksApi.between(span.from, span.to),
+      notesApi.list(),
+      sessionsApi.between(today, today),
+      sessionsApi.summary(),
+    ]);
+    set({ span, tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, sessions, totals, state: "ready" });
+  };
+
+  const offerUndo = (message: string, id: string) => {
+    const { show } = useNoticeStore.getState();
+    const run = async () => {
+      try {
+        await undoDelete(id);
+        await fetchAll();
+        show("Restored");
+      } catch (error) {
+        show(toApiError(error).message);
+      }
+    };
+    show(message, { action: { label: "Undo", run: () => void run() } });
+  };
+
   return {
     ...empty,
 
     load: async () => {
       set({ state: "loading", error: "" });
-      const today = toDay(Date.now());
       try {
-        const [tasks, subjects, projects, blocks, notes, sessions, totals] = await Promise.all([
-          tasksApi.getTasks(),
-          subjectsApi.list(),
-          projectsApi.list(),
-          blocksApi.between(addDays(today, -14), addDays(today, 90)),
-          notesApi.list(),
-          sessionsApi.between(today, today),
-          sessionsApi.summary(),
-        ]);
-        set({ tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, sessions, totals, state: "ready" });
+        await fetchAll();
       } catch (error) {
         set({ state: "failed", error: toApiError(error).message });
       }
@@ -133,8 +158,9 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       }
     },
     deleteTask: async (id) => {
-      await tasksApi.deleteTask(id);
+      const undo = await tasksApi.deleteTask(id);
       set((s) => ({ tasks: without(s.tasks, id), blocks: s.blocks.filter((b) => b.task !== id) }));
+      offerUndo("Task deleted", undo);
     },
 
     addSubject: async (data) => {
@@ -147,7 +173,7 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       set((s) => ({ subjects: replace(s.subjects, subject).sort(byName) }));
     },
     deleteSubject: async (id) => {
-      await subjectsApi.remove(id);
+      const undo = await subjectsApi.remove(id);
       const totals = await sessionsApi.summary().catch(() => get().totals.map((t) => (t.subject === id ? { ...t, subject: null } : t)));
       set((s) => ({
         subjects: without(s.subjects, id),
@@ -157,6 +183,7 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
         sessions: unlink(s.sessions, id),
         totals,
       }));
+      offerUndo("Subject deleted", undo);
     },
 
     addProject: async (data) => {
@@ -169,16 +196,20 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       set((s) => ({ projects: replace(s.projects, project).sort(byName) }));
     },
     deleteProject: async (id) => {
-      await projectsApi.remove(id);
+      const undo = await projectsApi.remove(id);
       set((s) => ({
         projects: without(s.projects, id),
         tasks: s.tasks.map((t) => (t.project === id ? { ...t, project: null } : t)),
       }));
+      offerUndo("Project deleted", undo);
     },
 
     loadBlocks: async (from, to) => {
       const found = await blocksApi.between(from, to);
-      set((s) => ({ blocks: [...s.blocks.filter((b) => b.day < from || b.day > to), ...found] }));
+      set((s) => ({
+        blocks: [...s.blocks.filter((b) => b.day < from || b.day > to), ...found],
+        span: s.span && { from: from < s.span.from ? from : s.span.from, to: to > s.span.to ? to : s.span.to },
+      }));
     },
     addBlock: async (data) => {
       const block = await blocksApi.create(data);
@@ -189,8 +220,9 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       set((s) => ({ blocks: replace(s.blocks, block) }));
     },
     deleteBlock: async (id) => {
-      await blocksApi.remove(id);
+      const undo = await blocksApi.remove(id);
       set((s) => ({ blocks: without(s.blocks, id) }));
+      offerUndo("Removed from the calendar", undo);
     },
 
     addNote: async (data) => {
@@ -203,8 +235,9 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       set((s) => ({ notes: [note, ...without(s.notes, id)] }));
     },
     deleteNote: async (id) => {
-      await notesApi.remove(id);
+      const undo = await notesApi.remove(id);
       set((s) => ({ notes: without(s.notes, id) }));
+      offerUndo("Note deleted", undo);
     },
 
     addSession: async (data) => {
@@ -219,11 +252,12 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       set({ sessions, totals });
     },
     deleteSession: async (id) => {
-      await sessionsApi.remove(id);
+      const undo = await sessionsApi.remove(id);
       set((s) => {
         const session = s.sessions.find((item) => item._id === id);
         return session ? { sessions: without(s.sessions, id), totals: count(s.totals, session, -session.minutes) } : s;
       });
+      offerUndo("Study time deleted", undo);
     },
   };
 });
