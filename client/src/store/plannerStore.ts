@@ -102,7 +102,14 @@ const count = (totals: DayTotal[], { day, subject }: Pick<Session, "day" | "subj
   return next.filter((t) => t.minutes > 0);
 };
 
-export const usePlannerStore = create<PlannerStore>((set, get) => {
+export const usePlannerStore = create<PlannerStore>((rawSet, get) => {
+  // Counts changes, so a load that started before one can tell its list is out of date.
+  let changes = 0;
+  const set = (change: Partial<PlannerStore> | ((s: PlannerStore) => Partial<PlannerStore>)) => {
+    changes++;
+    rawSet(change);
+  };
+
   const saveTask = async (id: string, data: TaskInput) => {
     const { task, added, removed } = await tasksApi.updateTask(id, { ...data, today: toDay(Date.now()) });
     set((s) => {
@@ -113,9 +120,10 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
     });
   };
 
-  const fetchAll = async () => {
+  const fetchAll = async (attempt = 1): Promise<void> => {
     const today = toDay(Date.now());
     const span = get().span ?? { from: addDays(today, -14), to: addDays(today, 90) };
+    const before = changes;
     const [tasks, subjects, projects, blocks, notes, lessons, exams, sessions, totals] = await Promise.all([
       tasksApi.getTasks(),
       subjectsApi.list(),
@@ -127,7 +135,9 @@ export const usePlannerStore = create<PlannerStore>((set, get) => {
       sessionsApi.between(today, today),
       sessionsApi.summary(),
     ]);
-    set({ span, tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, lessons, exams, sessions, totals, state: "ready" });
+    // Something was saved while this loaded, such as a task added during the first load: load again so it isn't lost.
+    if (changes !== before && attempt < 3) return fetchAll(attempt + 1);
+    rawSet({ span, tasks, subjects: subjects.sort(byName), projects: projects.sort(byName), blocks, notes, lessons, exams, sessions, totals, state: "ready" });
   };
 
   const offerUndo = (message: string, id: string) => {

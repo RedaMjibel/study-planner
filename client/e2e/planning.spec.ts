@@ -143,3 +143,24 @@ test("the focus timer runs, saves the session and notifies", async ({ page }) =>
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Delete session: Lab report" })).toBeVisible();
 });
+
+test("a task added while the planner is still loading stays in the list", async ({ page }) => {
+  await signUp(page);
+  let slow = true;
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() === "GET" && slow) {
+      slow = false;
+      const response = await route.fetch();
+      await new Promise((done) => setTimeout(done, 2500));
+      return route.fulfill({ response });
+    }
+    return route.fallback();
+  });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Title").fill("Biology lab report");
+  await form.getByRole("button", { name: "Create task" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit Biology lab report" })).toBeVisible();
+});

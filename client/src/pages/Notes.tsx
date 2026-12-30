@@ -9,6 +9,8 @@ import Field from "../components/ui/Field";
 import Icon from "../components/ui/Icon";
 import { relativeDay, toDay } from "../lib/dates";
 import { useToday } from "../store/clockStore";
+import { nextColor } from "../lib/colors";
+import PickOrAdd from "../components/PickOrAdd";
 import { usePlannerStore } from "../store/plannerStore";
 import type { Note, Resource } from "../types/planner";
 
@@ -20,7 +22,7 @@ const edited = (note: Note, today: string) => {
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 function NoteEditor({ note, onDone }: { note?: Note; onDone: (id?: string) => void }) {
-  const { subjects, addNote, updateNote } = usePlannerStore();
+  const { subjects, addSubject, addNote, updateNote } = usePlannerStore();
   const [title, setTitle] = useState(note?.title ?? "");
   const [subject, setSubject] = useState(note?.subject ?? "");
   const [body, setBody] = useState(note?.body ?? "");
@@ -67,18 +69,7 @@ function NoteEditor({ note, onDone }: { note?: Note; onDone: (id?: string) => vo
         <Field label="Title" error={errors.title}>
           {(control) => <input {...control} autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}
         </Field>
-        <Field label="Subject" error={errors.subject}>
-          {(control) => (
-            <select {...control} value={subject} onChange={(e) => setSubject(e.target.value)}>
-              <option value="">None</option>
-              {subjects.map((s) => (
-                <option key={s._id} value={s._id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <PickOrAdd label="Subject" value={subject} options={subjects} error={errors.subject} onChange={setSubject} onAdd={(name) => addSubject({ name, color: nextColor(subjects) })} />
       </div>
       <Field label="Note" error={errors.body}>
         {(control) => <textarea {...control} rows={12} maxLength={50000} value={body} onChange={(e) => setBody(e.target.value)} />}

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { toApiError } from "../api/client";
 import { duration, fromTimeValue, timeValue, toDay } from "../lib/dates";
 import { byDue, isDone } from "../lib/tasks";
+import { nextColor } from "../lib/colors";
+import PickOrAdd from "./PickOrAdd";
 import { usePlannerStore } from "../store/plannerStore";
 import type { Block, BlockInput } from "../types/planner";
 import Button from "./ui/Button";
@@ -12,7 +14,7 @@ const lengths = [15, 30, 45, 60, 90, 120, 150, 180, 240];
 
 /** Sets aside time in the calendar, or changes an entry. */
 export default function BlockForm({ block, defaults, onClose }: { block?: Block; defaults?: Partial<BlockInput>; onClose: () => void }) {
-  const { tasks, subjects, addBlock, updateBlock, deleteBlock } = usePlannerStore();
+  const { tasks, subjects, addSubject, addBlock, updateBlock, deleteBlock } = usePlannerStore();
   const start = { ...defaults, ...block };
 
   const [taskId, setTaskId] = useState(start.task ?? "");
@@ -80,18 +82,7 @@ export default function BlockForm({ block, defaults, onClose }: { block?: Block;
             <Field label="Title" error={errors.title}>
               {(control) => <input {...control} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Maths lecture" />}
             </Field>
-            <Field label="Subject" error={errors.subject}>
-              {(control) => (
-                <select {...control} value={subject} onChange={(e) => setSubject(e.target.value)}>
-                  <option value="">None</option>
-                  {subjects.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <PickOrAdd label="Subject" value={subject} options={subjects} error={errors.subject} onChange={setSubject} onAdd={(name) => addSubject({ name, color: nextColor(subjects) })} />
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-3">

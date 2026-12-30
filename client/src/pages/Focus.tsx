@@ -15,6 +15,8 @@ import { byDue, isDone } from "../lib/tasks";
 import { useToday } from "../store/clockStore";
 import { useFocusStore, type Kind, type Mode } from "../store/focusStore";
 import { useNoticeStore } from "../store/noticeStore";
+import { nextColor } from "../lib/colors";
+import PickOrAdd from "../components/PickOrAdd";
 import { usePlannerStore } from "../store/plannerStore";
 
 const kinds: { value: Kind; label: string }[] = [
@@ -135,7 +137,7 @@ function Timer() {
 }
 
 function LogForm({ onClose }: { onClose: () => void }) {
-  const { subjects, tasks, addSession } = usePlannerStore();
+  const { subjects, addSubject, tasks, addSession } = usePlannerStore();
   const today = useToday();
   const [title, setTitle] = useState("");
   const [taskId, setTaskId] = useState("");
@@ -196,18 +198,7 @@ function LogForm({ onClose }: { onClose: () => void }) {
             <Field label="What you studied" error={errors.title}>
               {(control) => <input {...control} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}
             </Field>
-            <Field label="Subject" error={errors.subject}>
-              {(control) => (
-                <select {...control} value={subject} onChange={(e) => setSubject(e.target.value)}>
-                  <option value="">None</option>
-                  {subjects.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <PickOrAdd label="Subject" value={subject} options={subjects} error={errors.subject} onChange={setSubject} onAdd={(name) => addSubject({ name, color: nextColor(subjects) })} />
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
