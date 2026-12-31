@@ -31,6 +31,18 @@ describe("checking what is sent", () => {
     expect((await send("classes", { ...examples.classes, minutes: 1 })).fields.minutes).toBe("Use at least 5 minutes");
   });
 
+  it("refuses passwords made of only numbers or only symbols", async () => {
+    const register = (password: string) => request(app).post("/api/auth/register").send({ name: "x", email: `p${Math.random()}@example.com`, password });
+    for (const password of ["12345678", "!!!!!!!!", "@#$%^&*()", "        ", "ab cdefgh"]) {
+      const res = await register(password).expect(400);
+      expect(res.body.fields.password, password).toMatch(/letters|spaces/);
+    }
+    await register("abcdefgh").expect(400);
+    await register("12345abc").expect(201);
+    await register("abc!!!!!").expect(201);
+    await register("пароль12").expect(201);
+  });
+
   it("refuses far-off years, which could keep the server busy for seconds", async () => {
     for (const dueDate of ["0001-01-01", "1999-12-31", "2101-01-01"]) {
       const res = await agent.post("/api/tasks").send({ title: "x", dueDate, repeat: "daily" }).expect(400);

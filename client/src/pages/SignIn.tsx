@@ -58,7 +58,7 @@ export default function SignIn({ mode }: { mode: "login" | "register" }) {
           <Field label="Email" error={errors.email}>
             {(control) => <input {...control} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}
           </Field>
-          <Field label="Password" error={errors.password} hint={creating ? "At least 8 characters" : undefined}>
+          <Field label="Password" error={errors.password} hint={creating ? "At least 8 characters, with a letter and a number or symbol" : undefined}>
             {(control) => <input {...control} type="password" autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
           {failure && (

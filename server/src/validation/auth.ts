@@ -10,10 +10,15 @@ const email = z
   .pipe(z.email("Enter a valid email address"));
 
 // bcrypt only reads the first 72 bytes, so longer passwords are refused rather than cut short.
+// A new password needs a letter and a number, or a symbol and a letter, not just one kind of character.
+const hasLetter = /\p{L}/u;
+const hasOtherCharacter = /[\p{N}\p{S}\p{P}]/u;
 const newPassword = z
   .string("Enter a password")
   .min(8, "Use at least 8 characters")
-  .refine((value) => Buffer.byteLength(value) <= 72, "Use a shorter password");
+  .refine((value) => Buffer.byteLength(value) <= 72, "Use a shorter password")
+  .refine((value) => hasLetter.test(value) && hasOtherCharacter.test(value), "Use letters and at least one number or symbol, not just one kind")
+  .refine((value) => value.trim().length > 0, "Use more than spaces");
 const password = z.string("Enter your password").min(1, "Enter your password").max(200, "Enter your password");
 
 const minutes = (max: number) =>

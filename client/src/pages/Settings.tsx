@@ -260,7 +260,7 @@ function PasswordSection() {
           <Field label="Current password" error={errors.currentPassword}>
             {(control) => <input {...control} type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />}
           </Field>
-          <Field label="New password" error={errors.newPassword} hint="At least 8 characters">
+          <Field label="New password" error={errors.newPassword} hint="At least 8 characters, with a letter and a number or symbol">
             {(control) => <input {...control} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />}
           </Field>
         </div>
