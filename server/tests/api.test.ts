@@ -41,6 +41,7 @@ describe("accounts", () => {
       focusMinutes: 25,
       shortBreakMinutes: 5,
       longBreakMinutes: 15,
+      showTour: true,
     });
 
     await agent.post("/api/auth/logout").expect(204);

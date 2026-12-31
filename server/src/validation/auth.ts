@@ -31,5 +31,6 @@ export const updateProfileSchema = z.object({
   focusMinutes: minutes(180).optional(),
   shortBreakMinutes: minutes(60).optional(),
   longBreakMinutes: minutes(120).optional(),
+  showTour: z.boolean("Use true or false").optional(),
 });
 export const changePasswordSchema = z.object({ currentPassword: password, newPassword });

@@ -12,7 +12,7 @@ Plan, do and review your studying in one place. React, TypeScript, Zustand and T
 - **Focus:** a Pomodoro timer, a stopwatch and a countdown, logged study time, weekly goals and streaks
 - **Notes:** notes with links to learning resources
 - **Statistics:** study time, finished tasks and progress, week by week
-- **Settings:** profile, subjects and goals, classes, projects, timer lengths, notifications, theme, keyboard shortcuts, password and a backup to download
+- **Settings:** profile, subjects and goals, classes, projects, timer lengths, notifications, theme, keyboard shortcuts, the tour, password and a backup to download
 
 ## Run it on your computer
 

@@ -19,6 +19,7 @@ type AuthStore = {
   logout: () => Promise<void>;
   saveProfile: (data: Omit<ProfileInput, "theme">) => Promise<void>;
   saveTheme: (theme: Theme) => Promise<void>;
+  finishTour: () => Promise<void>;
 };
 
 export const useAuthStore = create<AuthStore>((set, get) => {
@@ -33,6 +34,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     useFocusStore.getState().close();
     useFilterStore.getState().clear();
     useUiStore.getState().closeForms();
+    useUiStore.getState().setTour(false);
     useNoticeStore.getState().clear();
     set({ user: null, state: "guest" });
   };
@@ -89,6 +91,15 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       } catch {
         useNoticeStore.getState().show("The theme changed here, but couldn't be saved to your account.");
       }
+    },
+
+    // If saving fails, the tour only shows once more at the next visit.
+    finishTour: async () => {
+      useUiStore.getState().setTour(false);
+      const { user } = get();
+      if (!user?.showTour) return;
+      set({ user: { ...user, showTour: false } });
+      await api.updateProfile({ showTour: false }).catch(() => undefined);
     },
   };
 });

@@ -16,6 +16,7 @@ import NotificationBell from "./NotificationBell";
 import SearchBox from "./SearchBox";
 import ShortcutList from "./ShortcutList";
 import TaskForm from "./TaskForm";
+import Tour from "./Tour";
 import Button from "./ui/Button";
 import Dialog from "./ui/Dialog";
 import Icon, { type IconName } from "./ui/Icon";
@@ -93,9 +94,10 @@ function useShortcuts(showList: () => void) {
 export default function AppLayout() {
   const user = useAuthStore((s) => s.user);
   const saveTheme = useAuthStore((s) => s.saveTheme);
+  const finishTour = useAuthStore((s) => s.finishTour);
   const dark = useThemeStore((s) => s.dark);
-  const { state, error, load } = usePlannerStore();
-  const { taskForm, blockForm, lessonForm, examForm, openTask, closeForms } = useUiStore();
+  const { state, error, load, tasks: myTasks } = usePlannerStore();
+  const { taskForm, blockForm, lessonForm, examForm, tour, openTask, closeForms } = useUiStore();
   const [more, setMore] = useState(false);
   const [keys, setKeys] = useState(false);
   const showKeys = useCallback(() => setKeys(true), []);
@@ -117,6 +119,7 @@ export default function AppLayout() {
               key={item.to}
               to={item.to}
               end={item.to === "/"}
+              data-tour={item.to.slice(1)}
               className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-[10px] px-3 ${isActive ? "bg-soft font-bold text-soft-ink" : "font-medium hover:bg-page"}`}
             >
               <Icon name={item.icon} />
@@ -134,7 +137,7 @@ export default function AppLayout() {
         <div className="mx-auto max-w-[1240px]">
           <header className="mb-6 flex items-center gap-2 sm:gap-3">
             <SearchBox />
-            <Button className="ml-auto max-sm:!px-3" onClick={() => openTask()}>
+            <Button data-tour="new-task" className="ml-auto max-sm:!px-3" onClick={() => openTask()}>
               <span className="max-sm:sr-only">New task</span>
               <Icon name="plus" size={18} />
             </Button>
@@ -171,17 +174,18 @@ export default function AppLayout() {
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-card px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
         {onPhone.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => `${phoneTab} ${isActive ? "text-soft-ink" : "text-muted"}`}>
+          <NavLink key={item.to} to={item.to} end={item.to === "/"} data-tour={item.to.slice(1)} className={({ isActive }) => `${phoneTab} ${isActive ? "text-soft-ink" : "text-muted"}`}>
             <Icon name={item.icon} size={22} />
             {item.label}
           </NavLink>
         ))}
-        <button type="button" onClick={() => setMore(true)} className={`${phoneTab} ${underMore.some((item) => pathname.startsWith(item.to)) ? "text-soft-ink" : "text-muted"}`}>
+        <button type="button" data-tour="more" onClick={() => setMore(true)} className={`${phoneTab} ${underMore.some((item) => pathname.startsWith(item.to)) ? "text-soft-ink" : "text-muted"}`}>
           <Icon name="more" size={22} />
           More
         </button>
       </nav>
 
+      {state === "ready" && (user?.showTour || tour) && <Tour hasTasks={myTasks.length > 0} onAddTask={() => openTask()} onClose={() => void finishTour()} />}
       {more && (
         <Dialog title="More" onClose={() => setMore(false)}>
           <nav aria-label="More pages" className="flex flex-col">

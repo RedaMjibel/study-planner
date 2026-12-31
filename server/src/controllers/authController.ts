@@ -18,7 +18,7 @@ export const register = async (req: Request, res: Response) => {
   if (await User.exists({ email })) throw new HttpError(409, EMAIL_TAKEN.email, EMAIL_TAKEN);
 
   const passwordHash = await bcrypt.hash(password, HASH_ROUNDS);
-  const user = await User.create({ name, email, passwordHash }).catch((err) => {
+  const user = await User.create({ name, email, passwordHash, showTour: true }).catch((err) => {
     // Two sign-ups with the same email at the same moment.
     if (err?.code === 11000) throw new HttpError(409, EMAIL_TAKEN.email, EMAIL_TAKEN);
     throw err;

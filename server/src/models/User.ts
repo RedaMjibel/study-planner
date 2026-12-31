@@ -11,6 +11,8 @@ const UserSchema = new mongoose.Schema(
     focusMinutes: { type: Number, required: true, default: 25 },
     shortBreakMinutes: { type: Number, required: true, default: 5 },
     longBreakMinutes: { type: Number, required: true, default: 15 },
+    // Signing up turns it on, so accounts from before the tour existed aren't interrupted.
+    showTour: { type: Boolean, required: true, default: false },
   },
   { timestamps: true }
 );
@@ -25,6 +27,7 @@ export const publicUser = (user: UserDocument) => ({
   focusMinutes: user.focusMinutes,
   shortBreakMinutes: user.shortBreakMinutes,
   longBreakMinutes: user.longBreakMinutes,
+  showTour: user.showTour,
 });
 
 export default mongoose.model("User", UserSchema);

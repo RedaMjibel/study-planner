@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 const styles = {
   primary: "bg-accent text-accent-on hover:opacity-90",
@@ -7,7 +7,7 @@ const styles = {
   quiet: "text-soft-ink hover:bg-soft",
 };
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof styles };
+type Props = ComponentPropsWithRef<"button"> & { variant?: keyof typeof styles };
 
 export default function Button({ variant = "primary", type = "button", className = "", ...props }: Props) {
   return (

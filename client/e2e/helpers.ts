@@ -10,11 +10,12 @@ export const day = (plus = 0) => {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 };
 
-/** A new account, signed in, without going through the form. */
+/** A new account, signed in, without going through the form or the tour. */
 export const signUp = async (page: Page) => {
   const email = newEmail();
   const res = await page.request.post("/api/auth/register", { data: { name: "Reda", email, password: PASSWORD } });
   expect(res.ok()).toBe(true);
+  expect((await page.request.patch("/api/users/me", { data: { showTour: false } })).ok()).toBe(true);
   return email;
 };
 

@@ -18,6 +18,7 @@ export const User = z.object({
   focusMinutes: z.number(),
   shortBreakMinutes: z.number(),
   longBreakMinutes: z.number(),
+  showTour: z.boolean(),
 });
 
 export const Task = z.object({

@@ -11,6 +11,7 @@ import { canNotify, notificationsOn, setNotifications } from "../lib/notify";
 import { setShortcuts, shortcutsOn } from "../lib/shortcuts";
 import { useAuthStore } from "../store/authStore";
 import { useNoticeStore } from "../store/noticeStore";
+import { useUiStore } from "../store/uiStore";
 import type { Theme } from "../types/user";
 
 const themes: { value: Theme; label: string }[] = [
@@ -194,6 +195,20 @@ function ShortcutsSection() {
   );
 }
 
+function TourSection() {
+  const setTour = useUiStore((s) => s.setTour);
+
+  return (
+    <section className={section}>
+      <h2 className="text-lg font-semibold">Tour</h2>
+      <p className="mb-4 mt-1 text-muted">A quick look at the main parts of Study Planner. It takes about a minute.</p>
+      <Button variant="secondary" onClick={() => setTour(true)}>
+        Take the tour
+      </Button>
+    </section>
+  );
+}
+
 function BackupSection() {
   const showNotice = useNoticeStore((s) => s.show);
   const [busy, setBusy] = useState(false);
@@ -312,6 +327,7 @@ export default function Settings() {
         <NotificationsSection />
         <ThemeSection />
         <ShortcutsSection />
+        <TourSection />
         <PasswordSection />
         <BackupSection />
       </div>

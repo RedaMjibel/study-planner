@@ -14,11 +14,14 @@ type UiStore = {
   blockForm: BlockForm | null;
   lessonForm: LessonForm | null;
   examForm: ExamForm | null;
+  /** The tour was asked for in Settings. */
+  tour: boolean;
   openTask: (form?: TaskForm) => void;
   openBlock: (form?: BlockForm) => void;
   openLesson: (form?: LessonForm) => void;
   openExam: (form?: ExamForm) => void;
   closeForms: () => void;
+  setTour: (tour: boolean) => void;
 };
 
 /** The dialogs that any page can open. The layout shows them. */
@@ -27,9 +30,11 @@ export const useUiStore = create<UiStore>((set) => ({
   blockForm: null,
   lessonForm: null,
   examForm: null,
+  tour: false,
   openTask: (taskForm = {}) => set({ taskForm }),
   openBlock: (blockForm = {}) => set({ blockForm }),
   openLesson: (lessonForm = {}) => set({ lessonForm }),
   openExam: (examForm = {}) => set({ examForm }),
   closeForms: () => set({ taskForm: null, blockForm: null, lessonForm: null, examForm: null }),
+  setTour: (tour) => set({ tour }),
 }));

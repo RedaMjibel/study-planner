@@ -8,6 +8,8 @@ export type User = {
   focusMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
+  /** True for a new account, until the tour is finished or skipped. */
+  showTour: boolean;
 };
 
 export type ProfileInput = Partial<Omit<User, "id" | "email">>;

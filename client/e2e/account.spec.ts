@@ -10,6 +10,7 @@ test("create an account, sign out and sign in again", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip tour" }).click();
   await expect(page.getByRole("heading", { name: /^Good .*, Reda/ })).toBeVisible();
 
   await page.goto("/settings");
