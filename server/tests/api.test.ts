@@ -5,8 +5,8 @@ import app from "../src/app";
 import Task from "../src/models/Task";
 import User from "../src/models/User";
 
-const amina = { name: "Amina", email: "amina@example.com", password: "correct-horse" };
-const youssef = { name: "Youssef", email: "youssef@example.com", password: "battery-staple" };
+const amina = { name: "Amina", email: "amina@example.com", password: "correct-horse-1" };
+const youssef = { name: "Youssef", email: "youssef@example.com", password: "battery-staple-2" };
 
 const signUp = async (person = amina) => {
   const agent = request.agent(app);

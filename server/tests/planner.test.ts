@@ -10,7 +10,7 @@ let other: Agent;
 
 const signUp = async (email: string) => {
   const a = request.agent(app);
-  await a.post("/api/auth/register").send({ name: "Test", email, password: "a-long-password" }).expect(201);
+  await a.post("/api/auth/register").send({ name: "Test", email, password: "a-long-password-1" }).expect(201);
   return a;
 };
 const add = async (path: string, body: object, who = agent) => (await who.post(`/api/${path}`).send(body).expect(201)).body;

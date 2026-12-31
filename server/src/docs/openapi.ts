@@ -25,10 +25,10 @@ type Endpoint = {
 
 /** What each request looks like, and an example that the docs page fills in. */
 export const bodies: Record<string, { schema: Schema; example: object }> = {
-  Register: { schema: registerSchema, example: { name: "Amina", email: "amina@example.com", password: "at-least-8-characters" } },
+  Register: { schema: registerSchema, example: { name: "Amina", email: "amina@example.com", password: "at-least-8-characters-1" } },
   Login: { schema: loginSchema, example: { email: "amina@example.com", password: "at-least-8-characters" } },
   ProfileChanges: { schema: updateProfileSchema, example: { theme: "dark", focusMinutes: 50 } },
-  PasswordChange: { schema: changePasswordSchema, example: { currentPassword: "at-least-8-characters", newPassword: "another-long-password" } },
+  PasswordChange: { schema: changePasswordSchema, example: { currentPassword: "at-least-8-characters", newPassword: "another-long-password-2" } },
   NewTask: {
     schema: createTaskSchema,
     example: { title: "Biology essay", priority: "high", tags: ["writing"], subtasks: [{ title: "Outline" }], dueDate: "2027-01-14", dueTime: "18:00", reminder: "day-before" },

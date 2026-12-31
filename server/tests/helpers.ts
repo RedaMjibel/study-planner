@@ -17,7 +17,7 @@ export const empty = async () => {
 
 export const signUp = async (email: string) => {
   const agent = request.agent(app);
-  await agent.post("/api/auth/register").send({ name: "Test", email, password: "a-long-password" }).expect(201);
+  await agent.post("/api/auth/register").send({ name: "Test", email, password: "a-long-password-1" }).expect(201);
   return agent;
 };
 
