@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { toApiError } from "../api/client";
 import Button from "../components/ui/Button";
 import Field from "../components/ui/Field";
+import PasswordInput from "../components/ui/PasswordInput";
 import { useAuthStore } from "../store/authStore";
 
 const sampleDay = [
@@ -59,7 +60,7 @@ export default function SignIn({ mode }: { mode: "login" | "register" }) {
             {(control) => <input {...control} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}
           </Field>
           <Field label="Password" error={errors.password} hint={creating ? "At least 8 characters, with both letters and numbers" : undefined}>
-            {(control) => <input {...control} type="password" autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />}
+            {(control) => <PasswordInput {...control} autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
           {failure && (
             <p role="alert" className="text-danger-ink">

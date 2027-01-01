@@ -78,6 +78,11 @@
     outline-offset: 2px;
   }
 
+  /* Edge adds its own eye button, and the app already has one. */
+  input::-ms-reveal {
+    display: none;
+  }
+
   input::placeholder,
   textarea::placeholder {
     color: var(--muted);

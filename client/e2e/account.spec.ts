@@ -8,7 +8,7 @@ test("create an account, sign out and sign in again", async ({ page }) => {
   await page.getByRole("link", { name: "Create an account" }).click();
   await page.getByLabel("Name").fill("Reda");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("button", { name: "Skip tour" }).click();
   await expect(page.getByRole("heading", { name: /^Good .*, Reda/ })).toBeVisible();
@@ -16,13 +16,27 @@ test("create an account, sign out and sign in again", async ({ page }) => {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByLabel("Password", { exact: true }).fill("not-the-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("That email and password don't match")).toBeVisible();
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   // Back on the page that was open before.
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+});
+
+test("the eye button shows and hides the password", async ({ page }) => {
+  for (const path of ["/login", "/register"]) {
+    await page.goto(path);
+    const password = page.getByLabel("Password", { exact: true });
+    await password.fill(PASSWORD);
+    await expect(password).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(password).toHaveValue(PASSWORD);
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(password).toHaveAttribute("type", "password");
+  }
 });
 
 test("every page opens without errors", async ({ page }) => {
